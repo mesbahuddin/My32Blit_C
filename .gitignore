@@ -1,0 +1,7 @@
+build/
+.vscode/
+.settings/
+*.bin
+*.elf
+*.hex
+*.map

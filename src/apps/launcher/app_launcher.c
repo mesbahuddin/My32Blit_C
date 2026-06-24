@@ -1,0 +1,98 @@
+#include "app_launcher.h"
+#include "app.h"
+#include "app_manager.h"
+#include "blit_executable.h"
+#include "input.h"
+#include "launcher_menu.h"
+#include "core/quadspi.h"
+#include "usb_manager.h"
+#include "logger/logger.h"
+#include "stm32h7xx_hal.h"
+#include <stddef.h>
+
+#define TAG "LAUNCHER"
+
+static blit_app_t _proxy_app;
+static const blit_game_header_t *_current_header = NULL;
+static uint32_t _current_offset = 0;
+
+static void proxy_init(void) {
+    // Disable MENU->MSC switch while .blit game is running
+    bsp_usb_set_msc_switch_enabled(false);
+
+    if (_current_header && _current_header->init) {
+        LOG_INFO(TAG, "Calling game init at %p with offset 0x%lx...", (void *)_current_header->init, _current_offset);
+        _current_header->init(_current_offset);
+        LOG_INFO(TAG, "Game init returned.");
+    }
+}
+
+static void proxy_update(uint32_t time) {
+    // Home button is now handled globally by app_manager.c (opens system menu)
+    
+    if (_current_header && _current_header->tick) {
+        _current_header->tick(time);
+    }
+}
+
+static void proxy_render(uint32_t time) {
+    if (_current_header && _current_header->render) {
+        static bool first_render = true;
+        if (first_render) {
+            LOG_INFO(TAG, "First game render call...");
+            first_render = false;
+        }
+        _current_header->render(time);
+        static uint32_t render_count = 0;
+        if (render_count++ < 5) {
+            LOG_INFO(TAG, "Render call %ld finished.", render_count);
+        }
+    }
+}
+
+void blit_app_launch_from_flash(uint32_t flash_offset) {
+    LOG_INFO(TAG, "Launching app from flash offset 0x%08lX", flash_offset);
+
+    // 1. Ensure QSPI is in memory mapped mode
+    if (!is_qspi_memorymapped()) {
+        LOG_INFO(TAG, "Enabling QSPI memory mapped mode...");
+        qspi_enable_memorymapped_mode();
+    }
+
+    // Safety: Invalidate caches so the CPU sees the fresh QSPI code BEFORE reading header
+    SCB_InvalidateICache();
+    SCB_InvalidateDCache();
+
+    // 2. Validate header
+    const blit_game_header_t *header = (const blit_game_header_t *)(QSPI_FLASH_ADDRESS + flash_offset);
+    if (header->magic != BLIT_GAME_MAGIC) {
+        LOG_ERROR(TAG, "Invalid game magic at offset! (Found %08lX)", header->magic);
+        return;
+    }
+
+    // 2.5. Validate API version
+    if (header->api_version_major != BLIT_API_VERSION_MAJOR) {
+        LOG_ERROR(TAG, "API version mismatch: app=%d.%d, firmware=%d.%d",
+                  header->api_version_major, header->api_version_minor,
+                  BLIT_API_VERSION_MAJOR, BLIT_API_VERSION_MINOR);
+        blit_app_manager_show_error_overlay("INCOMPATIBLE API VERSION", 3000);
+        return;
+    }
+
+    _current_header = header;
+    _current_offset = flash_offset;
+
+    // 3. Setup proxy app
+    _proxy_app.name = "QSPI Game";
+    _proxy_app.init = proxy_init;
+    _proxy_app.update = proxy_update;
+    _proxy_app.render = proxy_render;
+
+    // 4. Switch app
+    LOG_INFO(TAG, "Switching engine to QSPI app...");
+
+    blit_app_manager_set_app(&_proxy_app);
+    
+    // We return now. The outer loop in main.c (blit_app_manager_run)
+    // will pick up the new _proxy_app on the next iteration.
+}

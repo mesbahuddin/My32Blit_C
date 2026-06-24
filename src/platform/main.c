@@ -1,0 +1,89 @@
+/**
+ * @file    main.c
+ * @brief   Main entry point for 32Blit RetroGo firmware
+ * @details Provides the primary application entry point.
+ *          This firmware runs on STM32H750VBTX.
+ */
+
+#include "bsp.h"
+#include "core/quadspi.h"
+#include "engine/blit_executable.h"
+#include "app_launcher.h"
+#include "flash_installer.h"
+#include "game_browser.h"
+#include "metadata.h"
+#include "bsp/core/jpeg_hw.h"
+#include "launcher_menu.h"
+#include "logger/logger.h"
+#include "stm32h7xx_hal.h"
+#include "ff.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include "test_audio.h"
+
+
+#include "core/i2c_manager.h"
+#include "engine/input.h"
+#include "engine/app.h"
+#include "engine/app_manager.h"
+#include "engine/file.h"
+
+extern const blit_app_t app_test_input;
+extern const blit_app_t app_test_audio;
+extern const blit_app_t app_test_graphics;
+extern const blit_app_t app_test_storage;
+extern const blit_app_t app_snake;
+extern const blit_app_t app_integration_demo;
+extern const blit_app_t app_test_tilemap;
+extern const blit_app_t app_test_mode7;
+extern const blit_app_t app_test_vfx;
+extern const blit_app_t app_test_audio_stream;
+extern const blit_app_t app_test_ui;
+extern const blit_app_t app_test_screen_modes;
+extern const blit_app_t app_test_rng;
+extern const blit_app_t app_test_jpeg;
+extern const blit_app_t app_test_battery;
+extern const blit_app_t app_test_new_apis;
+extern const blit_app_t app_test_calibration;
+
+// No static apps defined - using auto-launcher and default dashboard
+
+// Legacy hardware verification tests removed. 
+// Use the Integration Dashboard for live hardware monitoring.
+
+/**
+ * @brief   Application entry point
+ * @return  int
+ */
+int
+main(void)
+{
+    /* Initialize BSP - two-stage initialization (core then peripherals) */
+    if (!bsp_init())
+    {
+        while (1)
+        {
+            /* Fatal error */
+        }
+    }
+
+    /* 500ms delay to allow serial monitor to connect */
+    HAL_Delay(2000);
+
+    LOG_INFO("MAIN", "Engine Booting...");
+
+    /* Initialize App Manager */
+    blit_app_manager_init();
+
+    /* Graphical Launcher */
+    blit_game_browser_scan();
+    blit_app_manager_set_app(&blit_launcher_app);
+    blit_app_manager_run();
+
+    // Should never reach here
+    while (1)
+    {
+    }
+}
+
+/* END OF FILE ----------------------------------------------------------------*/

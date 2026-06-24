@@ -1,0 +1,6 @@
+{
+    "script": "misra.py",
+    "args": [
+        "--rule-texts=${PROJECT_SOURCE_DIR}/lint/misra_rules.txt"
+    ]
+}
