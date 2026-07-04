@@ -54,10 +54,12 @@ My32Blit_C/
 │   └── stm32cubemx/        # CubeMX generated HAL & CMSIS libraries wrapper
 │
 ├── docs/                   # Developer documentation & reference guides
-│   ├── architecture.md     # Systems architecture, startup sequence, drivers
-│   ├── memory_map.md       # Memory partitioning, linker layout, cache rules
-│   ├── blit_format_and_loader.md # Standalone bridge, .blit files, relocations
-│   └── getting_started.md  # Setup, Hello World app, assets, serial debug
+│   ├── 00_index.md         # Master index & system context graph (Mermaid)
+│   ├── 01_getting_started.md # Onboarding, toolchain config, hello world tutorial
+│   ├── 02_architecture.md  # System boot, LCD scaling, SAI audio DMA, drivers
+│   ├── 03_memory_map.md    # Linker layout, physical memory domains, cache coherency
+│   ├── 04_blit_format_and_loader.md # Relocatable app wrapper, ELF relocation, loading process
+│   └── 05_api_reference.md # Complete public API reference manual
 │
 └── standalone/             # Standalone game startup files and API bridge
 ```
@@ -66,12 +68,13 @@ My32Blit_C/
 
 ## 📚 Developer Documentation
 
-For detailed information on design, memory maps, and application development:
+For detailed information on design, memory maps, and application development, refer to the **[Master Index & System Context Graph](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/00_index.md)**, which links all the developer manuals:
 
-* **[Systems Architecture Reference](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/architecture.md)**: Hardware drivers, SAI mixing, LCD upscaling, and initialization pipeline.
-* **[Memory Architecture Map](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/memory_map.md)**: Heap/stack placement, DTCM allocations, cache flushes, and alignments.
-* **[.blit Format & Dynamic Loader](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/blit_format_and_loader.md)**: Relocatable executables, bridge interface, and runtime loading sequence.
-* **[Getting Started & Game Dev Guide](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/getting_started.md)**: Toolchain configuration, asset pipelines, Hello World game setup, and serial port logging.
+* **[01. Getting Started & Game Dev Guide](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/01_getting_started.md)**: Toolchain configuration, asset pipelines, Hello World game setup, and serial port logging.
+* **[02. Systems Architecture Reference](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/02_architecture.md)**: Hardware drivers, SAI mixing, LCD upscaling, and initialization pipeline.
+* **[03. Memory Architecture Map](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/03_memory_map.md)**: Heap/stack placement, DTCM allocations, cache flushes, and alignments.
+* **[04. .blit Format & Dynamic Loader](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/04_blit_format_and_loader.md)**: Relocatable executables, bridge interface, and runtime loading sequence.
+* **[05. SDK API Reference Manual](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C/docs/05_api_reference.md)**: Exhaustive reference documenting the structural declarations and function interfaces.
 
 
 ---
