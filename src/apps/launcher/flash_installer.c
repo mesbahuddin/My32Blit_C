@@ -11,7 +11,9 @@
  * @brief Implementation of SD to QSPI flash installation with relocation patching.
  */
 
-#define INSTALL_BUFFER_SIZE 16384
+#define INSTALL_BUFFER_SIZE 4096
+/* Bounded P1 peak: 8 KiB relocation table + 4 KiB copy buffer. */
+#define MAX_INSTALL_RELOCS 2048u
 #define TAG "INSTALLER"
 
 static void apply_relocs(uint32_t file_offset, uint32_t flash_base_offset, uint8_t *buffer, size_t buf_len, const uint32_t *relocation_offsets, size_t num_relocs, size_t *cur_reloc_idx) {
@@ -45,15 +47,22 @@ bool flash_install_from_sd(const char *filename, uint32_t flash_offset) {
 
     // 1. Read RELO header
     char magic[4];
-    f_read(&file, magic, 4, &bytes_read);
-    if (memcmp(magic, "RELO", 4) != 0) {
+    res = f_read(&file, magic, 4, &bytes_read);
+    if (res != FR_OK || bytes_read != 4 || memcmp(magic, "RELO", 4) != 0) {
         LOG_ERROR(TAG, "Invalid file format (missing RELO)");
         f_close(&file);
         return false;
     }
 
     uint32_t num_relocs;
-    f_read(&file, &num_relocs, 4, &bytes_read);
+    res = f_read(&file, &num_relocs, 4, &bytes_read);
+    if (res != FR_OK || bytes_read != 4 || num_relocs > MAX_INSTALL_RELOCS ||
+        f_size(&file) < 8u + sizeof(blit_game_header_t) ||
+        num_relocs > (f_size(&file) - 8u - sizeof(blit_game_header_t)) / 4u) {
+        LOG_ERROR(TAG, "Invalid or excessive relocation count");
+        f_close(&file);
+        return false;
+    }
     
     LOG_INFO(TAG, "Relocations: %lu", num_relocs);
 
@@ -67,7 +76,12 @@ bool flash_install_from_sd(const char *filename, uint32_t flash_offset) {
 
     for (uint32_t i = 0; i < num_relocs; i++) {
         uint32_t raw_offset;
-        f_read(&file, &raw_offset, 4, &bytes_read);
+        res = f_read(&file, &raw_offset, 4, &bytes_read);
+        if (res != FR_OK || bytes_read != 4) {
+            free(relocations);
+            f_close(&file);
+            return false;
+        }
         // The file stores absolute memory addresses (0x90000000 + offset)
         // We want offsets relative to the start of the app in flash.
         relocations[i] = raw_offset - QSPI_FLASH_ADDRESS;
@@ -78,9 +92,9 @@ bool flash_install_from_sd(const char *filename, uint32_t flash_offset) {
 
     // 3. Read BlitGameHeader to get the app size
     blit_game_header_t header;
-    f_read(&file, &header, sizeof(header), &bytes_read);
+    res = f_read(&file, &header, sizeof(header), &bytes_read);
     
-    if (header.magic != BLIT_GAME_MAGIC) {
+    if (res != FR_OK || bytes_read != sizeof(header) || header.magic != BLIT_GAME_MAGIC) {
         LOG_ERROR(TAG, "Invalid game magic in header");
         free(relocations);
         f_close(&file);
@@ -109,6 +123,14 @@ bool flash_install_from_sd(const char *filename, uint32_t flash_offset) {
      * proven always-install; the ~1.4 s install is acceptable. Revisit
      * with a command-mode read (no mode toggling) if wanted later. */
 
+    /* Allocate the bounded copy buffer before destructive flash operations. */
+    uint8_t *buffer = (uint8_t *)malloc(INSTALL_BUFFER_SIZE);
+    if (!buffer) {
+        free(relocations);
+        f_close(&file);
+        return false;
+    }
+
     // 4. Erase QSPI sectors
     LOG_INFO(TAG, "Erasing flash at 0x%08lX...", flash_offset);
     for (uint32_t offset = 0; offset < app_size; offset += QSPI_FLASH_SECTOR_SIZE) {
@@ -116,14 +138,6 @@ bool flash_install_from_sd(const char *filename, uint32_t flash_offset) {
     }
 
     // 5. Copy and Patch
-    uint8_t *buffer = (uint8_t *)malloc(INSTALL_BUFFER_SIZE);
-    if (!buffer) {
-        LOG_ERROR(TAG, "Failed to allocate copy buffer");
-        free(relocations);
-        f_close(&file);
-        return false;
-    }
-
     // Rewind to the start of the actual app data (which includes the header we just read)
     f_lseek(&file, payload_start);
 

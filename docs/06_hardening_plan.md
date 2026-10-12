@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Status: Phase 0 complete, including committed clean-source validation. P1–P5 fixes have not started.
+Prepared: 12 October 2026. Status: Phase 0 complete. P1 implementation and host validation complete; hardware/port acceptance pending. P2–P5 fixes have not started.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -39,6 +39,8 @@ Gate: a clean checkout with documented prerequisites reproduces the baseline bui
 Workflow: [Phase 0 verification](../../My32Blit_C_Tools/docs/verification.md). Run `verify_workspace.py` using the pinned environment. Reports preserve memory/sprite evidence; runtime allocator/loader tests and all 12 defect closures are later-phase work. P0 also captured PK decompression returning padding bits as extra pixels, to be fixed in P2.
 
 ## P1 — RAM ownership and startup correctness
+
+Status: implementation and host validation complete; device checks and Prince allocator adaptation pending. See [Phase 1 memory results](09_phase1_memory.md). The full run has 18 tests, 14 passing and four expected P2 failures, plus two successful negative linker checks.
 
 Repositories: SDK and Boilerplate. Audit items: 1, 2, 8.
 
@@ -152,7 +154,7 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] Record audit evidence and fresh build results.
 - [x] Write phased plan and feature proposals.
 - [x] P0 maintained regression/build workflow, including committed clean-source export validation.
-- [ ] P1 RAM ownership and startup fixes.
+- [ ] P1 RAM ownership and startup acceptance (code/CPU/build checks complete; hardware/Prince compatibility pending).
 - [ ] P2 asset/packaging contract fixes.
 - [ ] P3 installer/cache integrity fixes.
 - [ ] P4 API/save/output fixes.

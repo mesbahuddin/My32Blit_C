@@ -1,0 +1,67 @@
+# Phase 1: RAM ownership and startup
+
+12 October 2026. Implementation and CPU/build validation complete. Hardware acceptance and Prince allocator compatibility remain pending; the release gate is not complete.
+
+## Corrected ownership
+
+| Region | Address interval (end exclusive) | Owner |
+|---|---|---|
+| Firmware data/BSS | `0x20000000..0x2000A000` | Firmware, maximum 40 KiB |
+| App HOT_DATA / HOT_BSS | `0x2000A000..0x20018000` | App, maximum 56 KiB |
+| Retained crash data / reserved gap | `0x20018000..0x2001A000` | Firmware; first 36 bytes are the crash record |
+| Active call/interrupt stack | `0x2001A000..0x20020000` | Firmware and app calls, 24 KiB |
+| App data/BSS/heap | `0x24000000..0x2405A800` | App, 362 KiB |
+| LTDC front buffer | `0x2405A800..0x24080000` | Display, 150 KiB |
+| Firmware D2 buffers/heap | `0x30000000..0x3000C000` | Firmware, 48 KiB |
+| App D2_DATA / D2_BSS | `0x3000C000..0x3000FC00` | App, 15 KiB |
+| Back-buffer region | `0x3000FC00..0x30048000` | Display, 225 KiB region; RGB565 uses 150 KiB, indexed uses 75 KiB |
+
+Application startup uses the firmware call stack; it does not replace SP. The app linker retains its minimum working-space check but the live stack belongs to the dedicated firmware stack region. Linker assertions constrain the firmware heap minimum, data/stack separation, framebuffer boundaries, and custom app sections. Resident `.lcd_buf` allocations into the application AXI region are rejected.
+
+The current linked firmware heap is `0x300074C0..0x3000C000`: 19,264 bytes. System buffers and ADC storage precede it. Increasing static storage reduces available heap and fails the link if the guaranteed 16 KiB minimum is lost.
+
+## Heap and allocation changes
+
+Firmware and boilerplate `_sbrk` use the same SDK bounds helper and explicit `__heap_start`/`__heap_end` linker symbols. Growth beyond the heap, shrinking below its beginning, and extreme signed requests return failure with ENOMEM without changing the break. No arithmetic crosses a reserved RAM region.
+
+Installer peak allocations are bounded: at most 2,048 relocation entries (8 KiB) and a 4 KiB copy buffer. The count is checked against available file bytes before allocation. The copy buffer is acquired before erasing. Current Doom packages use 1,468 entries and Prince packages use 315. Packages above the cap fail rather than exceeding the firmware budget; scalable streamed relocation processing is a later improvement.
+
+Launcher asset-cache and generic cache copy buffers are also reduced to 4 KiB. Full installer relocation validation, flash partition checks, and cache content verification remain P3 work; the whole installer is not yet certified for corrupt packages.
+
+## Custom-section initialization
+
+- `HOT_DATA` / `.dtcm_data`: initialized bytes included in FLASH and copied at launch.
+- `HOT_BSS` / `.dtcm_bss`: cleared at launch.
+- `D2_DATA` / `.ram_d2`: initialized bytes included in FLASH and copied at launch.
+- `D2_BSS` / `.ram_d2_bss`: cleared at launch.
+
+FLASH load pointers add the installation offset once. `_flash_end` now includes custom initialized payloads so they are packaged and installed. Firmware reset additionally clears `.sys_buf` and `.dma_data` without clearing the retained crash record. The boilerplate's existing HOT_DATA initializers are now applied on launch.
+
+## Validation
+
+Full verification produced fresh firmware ELF/BIN/HEX and boilerplate ELF/BIN/BLIT. All 18 tests ran: 14 passed, four existing P2 regressions remained expected failures, none skipped. Two additional fixtures intentionally exceeded HOT_DATA and D2 budgets and were rejected with the expected region-overflow diagnostics.
+
+CPU tests execute the actual ARM-compiled firmware/template `_sbrk` implementations and production startup assembly through pinned [Unicorn 2.1.4](https://pypi.org/project/unicorn/2.1.4/), following its [official API examples](https://www.unicorn-engine.org/docs/tutorial.html). It is a test-only dependency, not linked into firmware.
+
+Coverage includes exact heap exhaustion, failed growth preserving the break, full shrink, failed underflow, INT32_MIN/MAX requests, reuse after shrink, all six normal/custom initialized/zeroed variables, two launches with dirty RAM at offsets zero and 64 KiB, and retained crash-log preservation. The firmware reset test executes actual initialization loops while bypassing peripheral setup/constructors and stopping before main. It verifies that firmware D2 clearing does not touch app D2.
+
+The memory checker inspects real linked firmware/template symbols and sections. Report: workspace `.audit-20261012/p1-final/20261012T192356056216Z/verification.json`, with adjacent compile, test, and memory-layout logs. Failed intermediate runs were retained for diagnosis.
+
+Doom and Prince were also freshly compiled into `.audit-20261012/p1-consumers/` without changing their sources. Both link/package successfully; this does not establish runtime memory compatibility.
+
+CPU emulation does not model peripheral timing, cache/DMA coherency, or a physical display. Emulated startup at a nonzero offset does not fix the separately known package relocation defect. Device validation is required for P1 hardware acceptance.
+
+## Compatibility limits and remaining acceptance checks
+
+Rebuild applications against linker version 5 to adopt the safe custom-memory ranges. Legacy binaries with custom sections extending into firmware/retained areas cannot be certified by these host checks. API major-version negotiation is unchanged; comprehensive compatibility negotiation is P4 work.
+
+Prince's current `src/z_zone.c` manually starts its extra zone at `0x30000800`, bypassing the linker and overlapping resident firmware D2. It must use a verified app-owned interval and its working set must be measured again before running with this firmware. That port's source is outside the three hardening branches and was not edited. Compilation cannot catch this hard-coded allocator violation. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.
+
+- [x] Correct heap bounds and explicit RAM partitions.
+- [x] Bound installer/cache allocations to fit the verified heap.
+- [x] Initialize/clear custom app and firmware sections.
+- [x] Compile firmware, boilerplate, Doom, and Prince.
+- [x] Execute CPU boundary/startup checks and negative linker checks.
+- [ ] Device launch/relaunch and metadata/display/ADC integrity checks.
+- [ ] Adapt and measure Prince's manual D2 zone before device use.
+- [ ] Device smoke checks for representative game ports.

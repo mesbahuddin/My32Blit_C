@@ -279,7 +279,7 @@ static int api_cache_file(const char *sd_path, uint32_t flash_offset) {
         for (uint32_t off = 0; off < file_size; off += QSPI_FLASH_SECTOR_SIZE) {
             qspi_sector_erase(flash_offset + off);
         }
-        uint8_t *buf = malloc(16 * 1024);
+        uint8_t *buf = malloc(4 * 1024);
         if (!buf) {
             qspi_enable_memorymapped_mode();
             f_close(&f);
@@ -289,7 +289,7 @@ static int api_cache_file(const char *sd_path, uint32_t flash_offset) {
         f_lseek(&f, 0);
         while (written < file_size) {
             uint32_t chunk = file_size - written;
-            if (chunk > 16 * 1024) chunk = 16 * 1024;
+            if (chunk > 4 * 1024) chunk = 4 * 1024;
             if (f_read(&f, buf, chunk, &br) != FR_OK || br != chunk) break;
             qspi_write_buffer(flash_offset + written, buf, chunk);
             written += br;

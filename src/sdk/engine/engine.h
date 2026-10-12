@@ -19,6 +19,9 @@
 /* Performance annotations — place hot code in ITCM and hot data in DTCM */
 #define HOT_CODE  __attribute__((section(".itcm")))
 #define HOT_DATA  __attribute__((section(".dtcm_data")))
+#define HOT_BSS   __attribute__((section(".dtcm_bss")))
+#define D2_DATA   __attribute__((section(".ram_d2")))
+#define D2_BSS    __attribute__((section(".ram_d2_bss")))
 
 extern blit_surface_t blit_fb;
 

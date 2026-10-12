@@ -130,6 +130,14 @@ LoopFillZerobss:
   cmp r2, r4
   bcc FillZerobss
 
+/* Clear firmware-owned custom buffers without touching retained crash data. */
+  ldr r2, =__sys_buf_start
+  ldr r4, =__sys_buf_end
+  bl ZeroFirmwareWords
+  ldr r2, =__dma_data_start
+  ldr r4, =__dma_data_end
+  bl ZeroFirmwareWords
+
 /* Call static constructors */
     bl __libc_init_array
 /* Call the application's entry point.*/
@@ -138,6 +146,14 @@ LoopForever:
     b LoopForever
 
 .size  Reset_Handler, .-Reset_Handler
+
+ZeroFirmwareWords:
+  cmp r2, r4
+  bhs ZeroFirmwareDone
+  str r3, [r2], #4
+  b ZeroFirmwareWords
+ZeroFirmwareDone:
+  bx lr
 
 /**
  * @brief  This is the code that gets called when the processor receives an

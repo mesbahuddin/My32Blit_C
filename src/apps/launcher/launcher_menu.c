@@ -114,13 +114,13 @@ static void check_and_flash_doom_wad(void) {
         }
         
         LOG_INFO("LAUNCHER", "Copying WAD chunks to QSPI...");
-        uint8_t *copy_buf = malloc(16 * 1024);
+        uint8_t *copy_buf = malloc(4 * 1024);
         if (copy_buf) {
             uint32_t bytes_written = 0;
             f_lseek(&file, 0); // rewind
             while (bytes_written < wad_size) {
                 uint32_t to_read = wad_size - bytes_written;
-                if (to_read > 16 * 1024) to_read = 16 * 1024;
+                if (to_read > 4 * 1024) to_read = 4 * 1024;
                 
                 f_read(&file, copy_buf, to_read, &read_bytes);
                 qspi_write_buffer(0x800000 + bytes_written, copy_buf, to_read);
@@ -206,13 +206,13 @@ static void check_and_flash_pop_blob(void) {
         }
 
         LOG_INFO("LAUNCHER", "Copying blob chunks to QSPI...");
-        uint8_t *copy_buf = malloc(16 * 1024);
+        uint8_t *copy_buf = malloc(4 * 1024);
         if (copy_buf) {
             uint32_t bytes_written = 0;
             f_lseek(&file, 0); // rewind
             while (bytes_written < blob_size) {
                 uint32_t to_read = blob_size - bytes_written;
-                if (to_read > 16 * 1024) to_read = 16 * 1024;
+                if (to_read > 4 * 1024) to_read = 4 * 1024;
 
                 f_read(&file, copy_buf, to_read, &read_bytes);
                 qspi_write_buffer(POP_BLOB_FLASH_OFFSET + bytes_written, copy_buf, to_read);

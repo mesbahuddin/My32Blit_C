@@ -1,14 +1,16 @@
 /*
  * Linker script for 32Blit C Applications
- * VERSION 4 — Reference-aligned memory layout
+ * VERSION 5 — Explicit firmware/application RAM ownership
  *
- * Changes from V3:
+ * Boundaries:
  *   - Framebuffer moved to D2 SRAM at 0x3000FC00 (225 KB) to match C++ reference SDK
  *   - AXI SRAM partitioned:
- *       - AXI_RAM_DATA: 0x24000000 (362 KB) for data, BSS, stack, heap
+ *       - AXI_RAM_DATA: 0x24000000 (362 KB) for data, BSS, heap
  *       - AXI_RAM_LTDC: 0x2405A800 (150 KB) for LTDC front-buffer
- *   - DTCMRAM kept at 0x2000A000 (64 KB) for HOT_DATA
- *   - RAM_D2_FREE: 0x30000000 (63 KB) for free D2 RAM buffers (like .ram_d2 data_mem)
+ *   - DTCMRAM: 0x2000A000 (56 KB), ending before retained crash data
+ *   - RAM_D2: 0x3000C000 (15 KB), following firmware buffers/heap
+ *   - Calls use the firmware's dedicated 24 KB DTCM stack; startup does
+ *     not replace SP. Initialized custom sections have FLASH load images.
  */
 
 ENTRY(do_init)
@@ -19,11 +21,11 @@ _Min_Stack_Size = 0x2000; /* 8KB */
 MEMORY
 {
   ITCMRAM (xrw)       : ORIGIN = 0x00000000, LENGTH = 62K
-  DTCMRAM (xrw)       : ORIGIN = 0x2000A000, LENGTH = 64K
+  DTCMRAM (xrw)       : ORIGIN = 0x2000A000, LENGTH = 56K
   AXI_RAM_DATA (xrw)  : ORIGIN = 0x24000000, LENGTH = 362K
   AXI_RAM_LTDC (rw)   : ORIGIN = 0x2405A800, LENGTH = 150K
   AXI_RAM_FB (rw)     : ORIGIN = 0x3000FC00, LENGTH = 225K
-  RAM_D2 (xrw)        : ORIGIN = 0x30000000, LENGTH = 63K
+  RAM_D2 (xrw)        : ORIGIN = 0x3000C000, LENGTH = 15K
   FLASH (rx)          : ORIGIN = 0x90000000, LENGTH = 32768K
   API (rw)            : ORIGIN = 0x0000f800, LENGTH = 2K
 }
@@ -110,8 +112,6 @@ SECTIONS
     _edata = .;
   } >AXI_RAM_DATA AT> FLASH
 
-  _flash_end = LOADADDR(.data) + SIZEOF(.data);
-
   .bss :
   {
     . = ALIGN(4);
@@ -130,33 +130,59 @@ SECTIONS
     . = ALIGN(8);
     PROVIDE ( end = . );
     PROVIDE ( _end = . );
+    __heap_start = .;
     . = . + _Min_Heap_Size;
     . = . + _Min_Stack_Size;
     . = ALIGN(8);
   } >AXI_RAM_DATA
+  __heap_end = ORIGIN(AXI_RAM_DATA) + LENGTH(AXI_RAM_DATA);
 
   /* HOT_DATA section: frequently accessed lookup tables in 1-cycle DTCM.
    * Annotate with __attribute__((section(".dtcm_data"))) or HOT_DATA macro. */
-  .dtcm_data (NOLOAD):
+  .dtcm_data :
   {
     . = ALIGN(4);
     _dtcm_start = .;
     *(.dtcm_data)
-    *(.dtcm_data*)
+    *(.dtcm_data.*)
     . = ALIGN(4);
     _dtcm_end = .;
+  } >DTCMRAM AT>FLASH
+  _sidtcm_data = LOADADDR(.dtcm_data);
+
+  .dtcm_bss (NOLOAD) :
+  {
+    . = ALIGN(4);
+    _sdtcm_bss = .;
+    *(.dtcm_bss .dtcm_bss.*)
+    . = ALIGN(4);
+    _edtcm_bss = .;
   } >DTCMRAM
 
   /* Free D2 RAM region for large buffers */
-  .ram_d2 (NOLOAD):
+  .ram_d2 :
   {
     . = ALIGN(4);
     _ram_d2_start = .;
     *(.ram_d2)
-    *(.ram_d2*)
+    *(.ram_d2.*)
     . = ALIGN(4);
     _ram_d2_end = .;
+  } >RAM_D2 AT>FLASH
+  _siram_d2 = LOADADDR(.ram_d2);
+
+  .ram_d2_bss (NOLOAD) :
+  {
+    . = ALIGN(4);
+    _sram_d2_bss = .;
+    *(.ram_d2_bss .ram_d2_bss.*)
+    . = ALIGN(4);
+    _eram_d2_bss = .;
   } >RAM_D2
+
+  _flash_end = MAX(LOADADDR(.data) + SIZEOF(.data),
+                  MAX(LOADADDR(.dtcm_data) + SIZEOF(.dtcm_data),
+                      LOADADDR(.ram_d2) + SIZEOF(.ram_d2)));
 
   /* Map the game's framebuffer to the engine's physical BACK BUFFER address */
   .fb (NOLOAD):
@@ -187,3 +213,8 @@ SECTIONS
   } >API
 
 }
+
+ASSERT(__heap_start + _Min_Heap_Size + _Min_Stack_Size <= __heap_end, "Application RAM budget exhausted")
+ASSERT(__heap_end == __ltdc_start, "Application heap overlaps LTDC")
+ASSERT(_dtcm_end <= 0x20018000 && _edtcm_bss <= 0x20018000, "HOT_DATA overlaps retained crash log")
+ASSERT(_eram_d2_bss <= 0x3000FC00, "Application D2 overlaps framebuffer")

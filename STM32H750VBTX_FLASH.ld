@@ -55,11 +55,15 @@ ENTRY(Reset_Handler)
 /* Specify the memory areas */
 MEMORY
 {
-DTCMRAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 128K
+DTCMRAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 40K
+APP_DTCM (rw)      : ORIGIN = 0x2000A000, LENGTH = 56K
+RETAINED (rw)      : ORIGIN = 0x20018000, LENGTH = 8K
+FW_STACK (rw)      : ORIGIN = 0x2001A000, LENGTH = 24K
 RAM (xrw)          : ORIGIN = 0x24000000, LENGTH = 362K
 RAM_LTDC (rw)      : ORIGIN = 0x2405A800, LENGTH = 150K
 RAM_FB (rw)        : ORIGIN = 0x3000FC00, LENGTH = 225K
-RAM_D2 (xrw)       : ORIGIN = 0x30000000, LENGTH = 63K
+RAM_D2 (xrw)       : ORIGIN = 0x30000000, LENGTH = 48K
+APP_D2 (rw)        : ORIGIN = 0x3000C000, LENGTH = 15K
 RAM_D3 (xrw)       : ORIGIN = 0x38000000, LENGTH = 64K
 ITCMRAM (xrw)      : ORIGIN = 0x00000000, LENGTH = 62K
 FLASH (rx)         : ORIGIN = 0x8000000, LENGTH = 128K
@@ -68,7 +72,9 @@ API (rw)           : ORIGIN = 0x0000f800, LENGTH = 2K
 }
 
   /* Highest address of the user mode stack */
-_estack = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM);    /* end of DTCMRAM */
+_estack = ORIGIN(FW_STACK) + LENGTH(FW_STACK);
+__stack_start = ORIGIN(FW_STACK);
+__stack_end = _estack;
 
 /* used by the startup to initialize itcm */
 _siitcm_text = LOADADDR(.itcm_text);
@@ -237,31 +243,21 @@ SECTIONS
   PROVIDE( __bss_start = __tbss_start );
   PROVIDE( __bss_size = __bss_end - __bss_start );
 
-  /* User_heap_stack section, used to check that there is enough RAM left */
-  ._user_heap (NOLOAD) :
-  {
-    . = ALIGN(8);
-    PROVIDE ( end = . );
-    PROVIDE ( _end = . );
-    . = . + _Min_Heap_Size;
-    . = ALIGN(8);
-  } >RAM_D2
-
   /* Dedicated system buffer for non-graphics tasks (game lists, metadata) */
   .sys_buf (NOLOAD) :
   {
     . = ALIGN(4);
+    __sys_buf_start = .;
     *(.sys_buf)
     *(.sys_buf*)
     . = ALIGN(4);
+    __sys_buf_end = .;
   } >RAM_D2
 
   ._user_stack (NOLOAD) :
   {
-    . = ALIGN(8);
-    . = . + _Min_Stack_Size;
-    . = ALIGN(8);
-  } >DTCMRAM
+    . = ORIGIN(FW_STACK) + LENGTH(FW_STACK);
+  } >FW_STACK
 
   /* LTDC hardware framebuffer (front buffer) */
   .ltdc_buffer (NOLOAD) :
@@ -295,10 +291,30 @@ SECTIONS
   /* DMA uninitialized data section */
   .dma_data (NOLOAD) : ALIGN(32)
   {
+    __dma_data_start = .;
     *(.dma_data)
     *(.dma_data*)
     . = ALIGN(32);
+    __dma_data_end = .;
   } >RAM_D2
+
+  /* Static D2 buffers precede the heap; malloc must never cross them. */
+  ._user_heap (NOLOAD) :
+  {
+    . = ALIGN(8);
+    __heap_start = .;
+    PROVIDE(end = .);
+    PROVIDE(_end = .);
+    . = ORIGIN(RAM_D2) + LENGTH(RAM_D2);
+    __heap_end = .;
+  } >RAM_D2
+
+  .retained (NOLOAD) :
+  {
+    __crash_log_start = .;
+    . = . + 36;
+    __crash_log_end = .;
+  } >RETAINED
 
   /* QSPI Flash region */
   .qspi_flash (NOLOAD) :
@@ -338,3 +354,10 @@ SECTIONS
   }
 
 }
+
+ASSERT(__heap_end - __heap_start >= _Min_Heap_Size, "Firmware D2 heap below minimum")
+ASSERT(SIZEOF(._user_stack) >= _Min_Stack_Size, "Firmware stack below minimum")
+ASSERT(_ebss <= ORIGIN(APP_DTCM), "Firmware data overlaps application HOT_DATA")
+ASSERT(__heap_end <= ORIGIN(APP_D2), "Firmware heap overlaps application D2")
+ASSERT(ORIGIN(APP_D2) + LENGTH(APP_D2) == ORIGIN(RAM_FB), "D2/framebuffer boundary mismatch")
+ASSERT(SIZEOF(.lcd_buf) == 0, "Resident firmware may not claim application AXI data RAM")

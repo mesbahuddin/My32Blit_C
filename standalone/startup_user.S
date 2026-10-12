@@ -59,8 +59,29 @@ LoopFillZerobss:
     cmp  r2, r3
     bcc  FillZerobss
 
+    /* Custom initialized sections have their own FLASH load addresses.
+     * Add the installed image offset exactly once, as for .data above. */
+    ldr r0, =_sidtcm_data
+    add r0, r4
+    ldr r1, =_dtcm_start
+    ldr r2, =_dtcm_end
+    bl CopyCustomWords
+    ldr r0, =_siram_d2
+    add r0, r4
+    ldr r1, =_ram_d2_start
+    ldr r2, =_ram_d2_end
+    bl CopyCustomWords
+
+    ldr r0, =_sdtcm_bss
+    ldr r1, =_edtcm_bss
+    bl ZeroCustomWords
+    ldr r0, =_sram_d2_bss
+    ldr r1, =_eram_d2_bss
+    bl ZeroCustomWords
+
     /* Copy ITCM code from FLASH LMA to ITCM VMA */
     ldr  r0, =_siitcm_text
+    add  r0, r4
     ldr  r1, =_sitcm_text
     ldr  r2, =_eitcm_text
     cmp  r1, r2
@@ -83,6 +104,25 @@ ItcmDone:
     bl   c_do_init
 
     pop  {r4, pc}
+
+CopyCustomWords:
+    cmp r1, r2
+    bhs CopyCustomDone
+    ldr r3, [r0], #4
+    str r3, [r1], #4
+    b CopyCustomWords
+CopyCustomDone:
+    bx lr
+
+ZeroCustomWords:
+    movs r3, #0
+ZeroCustomLoop:
+    cmp r0, r1
+    bhs ZeroCustomDone
+    str r3, [r0], #4
+    b ZeroCustomLoop
+ZeroCustomDone:
+    bx lr
 
     /*
      * Game header — must be at the very start of the binary (offset 0).
