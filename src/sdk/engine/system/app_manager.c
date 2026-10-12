@@ -6,6 +6,7 @@
 #include "menu_system.h"
 #include "power.h"
 #include "brd/display.h"
+#include "bsp.h"
 #include "stm32h7xx_hal.h"
 #include "usb_manager.h"
 #include "graphics/surface.h"
@@ -223,6 +224,13 @@ void blit_app_manager_run(void) {
 
             /* Display flip (triggers VBlank + DMA2D copy) */
             bsp_display_flip();
+
+            /* P3.3: feed the IWDG every frame so the launcher menu and
+             * normal apps stay alive. The SDLPoP game blocks inside its
+             * init(), stalling this loop — the game then feeds the watchdog
+             * itself (wdg_kick API from its present/loads), so the IWDG only
+             * fires when everything (loop AND game) is stuck. */
+            bsp_watchdog_kick();
             blit_profiler_end_render();
         }
 

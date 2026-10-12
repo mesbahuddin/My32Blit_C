@@ -174,7 +174,35 @@ init_stage1(void)
         return HAL_ERROR;
     }
 
+    /* P3.3: start the independent watchdog as a last-resort recovery. The
+     * SDLPoP game blocks inside its init(), so the app-manager loop (and its
+     * watchdog-feed point) never runs — the app feeds the IWDG itself via
+     * the wdg_kick API. If the game hangs or faults, the IWDG resets the
+     * board after ~15s and the crash-log instrument reports the fault PC on
+     * the next boot. */
+    bsp_watchdog_init();
+
     return HAL_OK;
+}
+
+/* --- Independent watchdog (P3.3) ---------------------------------------- */
+
+/* STM32H7 IWDG: LSI ~32 kHz, prescaler /256 -> ~125 Hz, reload 1875 -> ~15 s. */
+#define IWDG_BASE  0x58004800u
+#define IWDG_KR    (*(volatile uint32_t *)(IWDG_BASE + 0x00u))
+#define IWDG_PR    (*(volatile uint32_t *)(IWDG_BASE + 0x04u))
+#define IWDG_RLR   (*(volatile uint32_t *)(IWDG_BASE + 0x08u))
+
+void bsp_watchdog_init(void) {
+    IWDG_KR  = 0x5555u;          /* enable write access to PR/RLR */
+    IWDG_PR  = 6u;               /* prescaler /256 */
+    IWDG_RLR = 1875u;            /* ~15 s at ~125 Hz */
+    IWDG_KR  = 0xAAAAu;          /* reload (kick) */
+    IWDG_KR  = 0xCCCCu;          /* start the watchdog */
+}
+
+void bsp_watchdog_kick(void) {
+    IWDG_KR = 0xAAAAu;           /* reload the counter */
 }
 
 /**

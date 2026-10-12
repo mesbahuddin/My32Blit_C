@@ -110,14 +110,18 @@ void bsp_display_flip(void)
 {
     /* Wait for any active DMA2D transfer to complete before starting a new VBlank cycle.
        This prevents conflicts and deadlocks by waiting in thread context. */
+    uint32_t t0 = HAL_GetTick();
     while (DMA2D->CR & DMA2D_CR_START) {
-        /* Busy wait */
+        /* P3.3: timeout so a stuck DMA2D can't hang a blocking game (SDLPoP
+         * calls this from its present path). Skip the frame instead. */
+        if ((HAL_GetTick() - t0) > 200) return;
     }
 
     bsp_display_enable_vblank();
 
     while (!needs_render) {
         /* Wait for VBlank interrupt chain to complete */
+        if ((HAL_GetTick() - t0) > 200) return;   /* P3.3: same timeout */
     }
 }
 

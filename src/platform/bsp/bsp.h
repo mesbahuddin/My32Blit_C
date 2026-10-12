@@ -31,6 +31,12 @@
 extern "C" {
 #endif
 
+/* P3.3: independent watchdog (last-resort recovery for the blocking game).
+ * bsp_watchdog_init() is called at the end of bsp_init(); the app feeds the
+ * IWDG via the wdg_kick API entry (see api.c / api_bridge.c). */
+void bsp_watchdog_init(void);
+void bsp_watchdog_kick(void);
+
 /**
  * @brief   Initialize Board Support Package and all components
  * @details Performs the complete two-stage hardware initialization:

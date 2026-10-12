@@ -15,6 +15,9 @@
 #include "audio.h"
 #include <math.h>
 #include <string.h>
+#ifndef BLIT_APP_BUILD
+#include "stm32h7xx_hal.h"   /* __get_PRIMASK/__disable_irq (P6 pcm ring) */
+#endif
 
 #define BLIT_PI 3.14159265358979323846f
 
@@ -38,6 +41,40 @@ void blit_audio_init(void) {
 
 /* --- Internal Noise PRNG (Xorshift) --- */
 static uint32_t prng_xorshift_state = 0x32B71700;
+
+/* P6: game-PCM ring. The SDL shim pushes 22050 Hz mono 16-bit samples
+ * (downsampled from SDLPoP's 44100 Hz stereo callback); the TIM6 ISR pops
+ * one per blit_get_audio_frame(). Single producer (app context) / single
+ * consumer (ISR) — no lock, just ordered volatile indices.
+ * FIRMWARE BUILD ONLY: the standalone app's own copy of this file would
+ * clash with the api_bridge wrappers, so the ring lives here and the app
+ * pushes through the API (api_pcm_push). */
+#ifndef BLIT_APP_BUILD
+#define PCM_RING_SIZE 4096
+static int16_t pcm_ring[PCM_RING_SIZE];
+static volatile uint32_t pcm_head = 0;   /* write (app) */
+static volatile uint32_t pcm_tail = 0;   /* read (ISR) */
+
+void blit_audio_pcm_push(const int16_t *samples, int count) {
+    if (!samples || count <= 0) return;
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    for (int i = 0; i < count; i++) {
+        uint32_t next = (pcm_head + 1) % PCM_RING_SIZE;
+        if (next == pcm_tail) break;   /* full — drop the oldest, keep newest */
+        pcm_ring[pcm_head] = samples[i];
+        pcm_head = next;
+    }
+    if (!primask) __enable_irq();
+}
+
+int blit_audio_pcm_fill(void) {
+    uint32_t head = pcm_head, tail = pcm_tail;
+    return (int)((head - tail + PCM_RING_SIZE) % PCM_RING_SIZE);
+}
+#endif /* BLIT_APP_BUILD */
+
+/* --- Internal Noise PRNG (Xorshift) --- */
 
 static uint32_t prng_xorshift_next() {
     uint32_t x = prng_xorshift_state;
@@ -112,6 +149,13 @@ void blit_audio_channel_off(blit_audio_channel_t *c) {
  */
 bool blit_is_audio_playing() {
     if(blit_audio_volume == 0) return false;
+#ifndef BLIT_APP_BUILD
+    /* b51: the game's PCM ring counts too — the amp must stay on while
+     * the SDL shim is streaming game audio (the synth channels alone are
+     * idle during gameplay; without this the amp shut down and the game
+     * sounds were cut). */
+    if (pcm_head != pcm_tail) return true;
+#endif
     for(int c = 0; c < BLIT_CHANNEL_COUNT; c++) {
         if(blit_channels[c].volume > 0 && blit_channels[c].adsr_phase != BLIT_ADSR_OFF)
             return true;
@@ -127,6 +171,15 @@ uint16_t blit_get_audio_frame() {
     int32_t sample = 0;
 
     if(blit_audio_volume == 0) return 0x8000;
+
+    /* P6: game PCM — primary source while present (the SDL shim feeds the
+     * ring with SDLPoP's mixed 22050 Hz mono output). */
+#ifndef BLIT_APP_BUILD
+    if (pcm_head != pcm_tail) {
+        sample += (int32_t)pcm_ring[pcm_tail];
+        pcm_tail = (pcm_tail + 1) % PCM_RING_SIZE;
+    }
+#endif
 
     for(int c = 0; c < BLIT_CHANNEL_COUNT; c++) {
         blit_audio_channel_t *channel = &blit_channels[c];

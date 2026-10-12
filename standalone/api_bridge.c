@@ -56,6 +56,25 @@ typedef struct {
     uint8_t *(*get_screen_data)(void);
     uint32_t *volume_ptr;
     void (*set_framebuffer)(uint8_t *data, uint32_t max_size, uint32_t max_w, uint32_t max_h);
+    /* QSPI asset cache (P2): copies an SD file into QSPI flash at the given
+     * offset if not already cached (first-12-bytes checksum compare).
+     * Returns 0 on success/already-cached, nonzero on failure. */
+    int (*cache_file)(const char *sd_path, uint32_t flash_offset);
+    /* P3.3: display flip (appended — see firmware api.c). */
+    void (*flip)(void);
+    /* P3.3: watchdog feed (appended — see firmware api.c). */
+    void (*wdg_kick)(void);
+    /* P4 (b25): USB log ring drain (appended — see firmware api.c). */
+    void (*log_tick)(void);
+    /* P5 (b33): live input poll (appended — see firmware api.c). */
+    void (*input_tick)(void);
+    /* P5 (b39): system menu overlay (appended — see firmware api.c). */
+    void (*menu_toggle)(void);
+    void (*menu_tick)(void);
+    int (*menu_active)(void);
+    /* P6: game-PCM audio ring (appended — see firmware api.c). */
+    void (*pcm_push)(const int16_t *samples, int count);
+    int (*pcm_fill)(void);
 } blit_api_table_t;
 
 /* --- Firmware mutable data (matches APIData in api_private.hpp) --- */
@@ -191,6 +210,66 @@ int32_t blit_file_read(blit_file_t *file, uint32_t offset, uint32_t length, void
 int32_t blit_file_write(blit_file_t *file, uint32_t offset, uint32_t length, const void *buffer) {
     if (!api || !api->write_file || !file->fh) return -1;
     return api->write_file(file->fh, offset, length, (const char *)buffer);
+}
+
+/* QSPI asset cache (P2) — see api.c api_cache_file for semantics. */
+int blit_cache_file(const char *sd_path, uint32_t flash_offset) {
+    if (!api || !api->cache_file) return -1;
+    return api->cache_file(sd_path, flash_offset);
+}
+
+/* P3.3: request the firmware's display flip (DMA2D copy + CLUT). The
+ * app-manager loop would do this every frame, but SDLPoP blocks inside the
+ * game's init() — the SDL present calls this instead. */
+void blit_display_flip(void) {
+    if (api && api->flip) api->flip();
+}
+
+/* P3.3: feed the firmware's independent watchdog. Called from the present
+ * and image loads so a hang/crash resets the board after ~15s instead of
+ * freezing it (the crash-log report then prints on the next boot). */
+void blit_watchdog_kick(void) {
+    if (api && api->wdg_kick) api->wdg_kick();
+}
+
+/* P4 (b25): drain the firmware's USB CDC log ring. The firmware's main
+ * loop (which normally drains it) is blocked inside the game's init(), so
+ * the app calls this from its present/load paths to keep logs streaming
+ * (otherwise the 4 KB ring fills after the boot burst and all logs — incl.
+ * the FPS reports — are dropped). */
+void blit_log_tick(void) {
+    if (api && api->log_tick) api->log_tick();
+}
+
+/* P5 (b33): poll the buttons live. The firmware's main loop (which reads
+ * the GPIOs and syncs the API data block) is blocked inside the game's
+ * init(), so without this the buttons_state is frozen at the launcher's
+ * last poll and no input ever reaches the game. Called from the shim's
+ * input poll (~60 Hz). */
+void blit_input_tick(void) {
+    if (api && api->input_tick) api->input_tick();
+}
+
+/* P5 (b39): the firmware's system menu overlay. Its update/render normally
+ * run in the app-manager loop, which is blocked inside the game — the app
+ * toggles it on HOME and ticks it from the present path. */
+void blit_menu_toggle(void) {
+    if (api && api->menu_toggle) api->menu_toggle();
+}
+void blit_menu_tick(void) {
+    if (api && api->menu_tick) api->menu_tick();
+}
+int blit_menu_active(void) {
+    return (api && api->menu_active) ? api->menu_active() : 0;
+}
+
+/* P6: push game PCM into the firmware's 22050 Hz mono ring (SDLPoP's
+ * audio callback is downsampled in the shim's SDL_AudioPump). */
+void blit_audio_pcm_push(const int16_t *samples, int count) {
+    if (api && api->pcm_push) api->pcm_push(samples, count);
+}
+int blit_audio_pcm_fill(void) {
+    return (api && api->pcm_fill) ? api->pcm_fill() : 0;
 }
 
 /* --- Persistent Storage --- */

@@ -80,9 +80,12 @@ FAST_CODE void blit_blend_rgba_rgb565_pen(const blit_pen_t *pen, const blit_surf
 
 FAST_CODE void blit_blend_p_p_pen(const blit_pen_t *pen, const blit_surface_t *dest, uint32_t off, uint32_t cnt) {
     uint8_t* d = dest->data + off;
-    uint8_t transparent = dest->transparent_index;
+    /* Pen fills are explicit draws: always write the index. Colorkey
+     * (transparent_index) applies only to blits (see blit_blend_p_p_blit),
+     * never to pen operations — otherwise a fill/clear with palette index 0
+     * would be silently skipped because 0 == transparent_index. */
     do {
-        if (pen->a != transparent) { *d = pen->a; }
+        *d = pen->a;
         d++;
     } while (--cnt);
 }

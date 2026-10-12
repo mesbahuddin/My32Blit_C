@@ -11,6 +11,17 @@
 #define SLEEP_FADE_IN_DURATION_MS 500UL
 #define OFF_FADE_DURATION_MS      1000UL
 
+/* P5 (b31): dev builds — never auto-sleep. The 2-minute launcher idle
+ * timeout puts the STM32 into WFI sleep, which powers down the USB: the
+ * CDC disappears and Windows reports "Device not recognized" mid-testing
+ * (HW-verified repeatedly; also right after a long game run the launcher
+ * resumes with a stale input timestamp and sleeps within seconds). The
+ * board stays awake until the power button is held. Flip to 1 to restore
+ * battery-friendly auto-sleep. */
+#ifndef BLIT_ENABLE_AUTO_SLEEP
+#define BLIT_ENABLE_AUTO_SLEEP 0
+#endif
+
 static blit_power_state_t _state = BLIT_POWER_IDLE;
 static uint32_t _last_input_time = 0;
 static uint32_t _fade_start = 0;
@@ -86,7 +97,8 @@ void blit_power_tick(uint32_t now_ms, bool input_active) {
         case BLIT_POWER_IDLE:
             if (input_active) {
                 _last_input_time = now_ms;
-            } else if ((now_ms - _last_input_time) >= INACTIVITY_TIMEOUT_MS) {
+            } else if (BLIT_ENABLE_AUTO_SLEEP &&
+                       (now_ms - _last_input_time) >= INACTIVITY_TIMEOUT_MS) {
                 _state = BLIT_POWER_SLEEP_FADE;
                 _fade_start = now_ms;
                 LOG_INFO("POWER", "Inactivity timeout, fading to SLEEP");

@@ -31,7 +31,11 @@
 #define BAR_H    14
 #define PAD_X    12
 
-static blit_pen_t menu_saved_colours[12];
+/* Full 256-entry app palette snapshot (saved when the menu opens in palette
+ * mode). The menu only uses the first 12 indices, but the screenshot needs
+ * the app's real palette to convert L8 indices -> RGB, and the menu must
+ * restore the whole palette on close. */
+static blit_pen_t menu_saved_colours[256];
 static const blit_pen_t menu_colours[] = {
     {0, 0, 0, 0},             // 0
     {30, 30, 50, 200},        // 1: COL_BG
@@ -83,6 +87,23 @@ static const char *vbus_str(void) {
 }
 
 static void take_screenshot(void) {
+    bool is_palette = (blit_fb.format == BLIT_FORMAT_P);
+
+    // The menu overwrote palette entries 0..11 with menu colours when it
+    // opened. Snapshot the current (menu) palette so we can restore it after,
+    // then restore the app's real palette so the re-rendered frame and the
+    // L8->RGB conversion both use the app's colours.
+    uint8_t menu_pal_save[12 * 4];
+    memcpy(menu_pal_save, bsp_display_get_palette(), sizeof(menu_pal_save));
+    if (is_palette) {
+        bsp_display_set_palette((const uint8_t *)menu_saved_colours, 256);
+        /* The app's index-0 clear is a no-op (P-format pen blend treats
+         * pen->a == transparent_index == 0 as transparent), so the menu's
+         * overlay pixels are still in the framebuffer. Erase them so the
+         * re-rendered app frame is captured cleanly. */
+        memset(bsp_display_get_framebuffer(), 0, blit_fb.bounds.w * blit_fb.bounds.h);
+    }
+
     // Re-render the active app (without overlay menu) to the framebuffer first
     const blit_app_t *app = blit_app_manager_get_app();
     if (app && app->render) {
@@ -93,6 +114,11 @@ static void take_screenshot(void) {
     int w = blit_fb.bounds.w;
     int h = blit_fb.bounds.h;
     uint8_t *fb = bsp_display_get_framebuffer();
+
+    // Palette source for L8 -> RGB. We restored the app's full palette before
+    // re-rendering, so bsp_display_get_palette() now reflects the app's real
+    // colours (and is freshest if the app updated its palette during render).
+    const uint8_t *pal = is_palette ? bsp_display_get_palette() : NULL;
 
     // Open file on SD
     FIL f;
@@ -121,19 +147,34 @@ static void take_screenshot(void) {
     f_write(&f, hdr, 14, &bw);
     f_write(&f, info, 40, &bw);
 
-    // Convert RGB565 to BGR888 (BMP format), bottom-up
+    // Convert to BGR888 (BMP format), bottom-up.
+    // Palette (L8) mode: framebuffer holds palette indices -> look up RGB.
+    // RGB565 mode: framebuffer holds 16-bit pixels directly.
     for(int y = h-1; y >= 0; y--) {
         uint8_t row[320*3+3] = {0};
         for(int x = 0; x < w; x++) {
-            uint16_t p = ((uint16_t*)fb)[y * w + x];
-            row[x*3+0] = (p & 0x1F) << 3;       // B
-            row[x*3+1] = ((p>>5) & 0x3F) << 2;   // G
-            row[x*3+2] = ((p>>11) & 0x1F) << 3;  // R
+            if (is_palette) {
+                uint8_t idx = fb[y * w + x];
+                row[x*3+0] = pal[idx * 4 + 2];       // B
+                row[x*3+1] = pal[idx * 4 + 1];       // G
+                row[x*3+2] = pal[idx * 4 + 0];       // R
+            } else {
+                uint16_t p = ((uint16_t*)fb)[y * w + x];
+                row[x*3+0] = (p & 0x1F) << 3;       // B
+                row[x*3+1] = ((p>>5) & 0x3F) << 2;   // G
+                row[x*3+2] = ((p>>11) & 0x1F) << 3;  // R
+            }
         }
         f_write(&f, row, row_size, &bw);
     }
     
     f_close(&f);
+
+    // Restore the menu palette so the overlay keeps its colours
+    if (is_palette) {
+        bsp_display_set_palette(menu_pal_save, 12);
+    }
+
     LOG_INFO("MENU", "Saved screenshot to %s", path);
 }
 
@@ -142,7 +183,14 @@ void blit_menu_system_toggle(void) {
     if (menu_active) {
         menu_active = false;
         if (blit_fb.format == BLIT_FORMAT_P) {
-            bsp_display_set_palette((const uint8_t *)menu_saved_colours, 12);
+            /* Restore the full app palette (menu only uses indices 0..11) */
+            bsp_display_set_palette((const uint8_t *)menu_saved_colours, 256);
+            /* The app's own clear may be a no-op for palette index 0
+             * (P-format pen blend treats pen->a == transparent_index == 0
+             * as "transparent"), so the menu overlay pixels would otherwise
+             * linger in the framebuffer and get mixed with the game. Erase
+             * them explicitly so the app's next render starts clean. */
+            memset(bsp_display_get_framebuffer(), 0, blit_fb.bounds.w * blit_fb.bounds.h);
         }
     } else {
         menu_active = true;
@@ -150,7 +198,7 @@ void blit_menu_system_toggle(void) {
         selected = 0;
         if (blit_fb.format == BLIT_FORMAT_P) {
             const uint8_t *active_palette = bsp_display_get_palette();
-            memcpy(menu_saved_colours, active_palette, 12 * 4);
+            memcpy(menu_saved_colours, active_palette, 256 * 4);
             bsp_display_set_palette((const uint8_t *)menu_colours, 12);
         }
     }

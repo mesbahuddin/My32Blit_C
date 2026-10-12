@@ -89,7 +89,10 @@ void bsp_audio_init(void) {
     DAC_ChannelConfTypeDef sConfig = {0};
     sConfig.DAC_SampleAndHold = DAC_SAMPLEANDHOLD_DISABLE;
     sConfig.DAC_Trigger = DAC_TRIGGER_NONE;
-    sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_DISABLE;
+    /* b51: output buffer ON (matches the reference 32blit-stm32 sound.cpp).
+     * With the buffer disabled the DAC output impedance is ~10-15K and the
+     * amp's input loading warps the waveform (distortion/attenuation). */
+    sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
     sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_DISABLE;
     sConfig.DAC_UserTrimming = DAC_TRIMMING_FACTORY;
     ret = HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_2);

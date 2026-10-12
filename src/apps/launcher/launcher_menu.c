@@ -10,6 +10,7 @@
 #include "input.h"
 #include "logger/logger.h"
 #include "core/quadspi.h"
+#include "brd/display.h"   /* bsp_display_flip (P5 b46: pre-install Loading) */
 #include <stdio.h>
 #include <string.h>
 
@@ -139,6 +140,98 @@ static void check_and_flash_doom_wad(void) {
     f_close(&file);
 }
 
+/* PoP asset blob: same WAD-caching pattern at a distinct offset.
+ * Pop.blob packs frank-prince's unpacked prince/ tree (NO PRINCE.DAT).
+ * Flashed to 16 MB so it coexists with DOOM's WAD at 8 MB. The PoP app
+ * reads it as a zero-copy XIP region — it must NOT cache in-app, because
+ * the app itself runs XIP from QSPI and disabling memory-mapped mode
+ * mid-flash would fault the app's own code. */
+#define POP_BLOB_FLASH_OFFSET 0x1000000
+
+static void check_and_flash_pop_blob(void) {
+    FIL file;
+    const char *paths[] = {
+        "/pop/pop.blob",
+        "/games/pop-data/pop.blob",
+        "/pop.blob"
+    };
+
+    FRESULT res = FR_NO_FILE;
+    for (int i = 0; i < 3; i++) {
+        res = f_open(&file, paths[i], FA_READ);
+        if (res == FR_OK) {
+            LOG_INFO("LAUNCHER", "Found PoP asset blob at %s", paths[i]);
+            break;
+        }
+    }
+
+    if (res != FR_OK) {
+        LOG_ERROR("LAUNCHER", "pop.blob not found on SD card!");
+        return;
+    }
+
+    uint32_t blob_size = f_size(&file);
+    uint8_t sd_hdr[12];
+    UINT read_bytes;
+    f_read(&file, sd_hdr, 12, &read_bytes);
+
+    // Ensure QSPI is in memory-mapped mode before reading from flash pointer
+    bool qspi_was_mapped = is_qspi_memorymapped();
+    if (!qspi_was_mapped) {
+        qspi_enable_memorymapped_mode();
+    }
+
+    // Read from QSPI flash at 16MB offset
+    uint8_t *flash_ptr = (uint8_t *)(0x90000000 + POP_BLOB_FLASH_OFFSET);
+    bool match = true;
+    if (read_bytes == 12) {
+        for (int i = 0; i < 12; i++) {
+            if (flash_ptr[i] != sd_hdr[i]) {
+                match = false;
+                break;
+            }
+        }
+    } else {
+        match = false;
+    }
+
+    if (!match) {
+        LOG_INFO("LAUNCHER", "pop.blob not in QSPI or mismatched. Flashing to QSPI (16MB offset)...");
+
+        qspi_disable_memorymapped_mode();
+
+        LOG_INFO("LAUNCHER", "Erasing sectors...");
+        for (uint32_t offset = 0; offset < blob_size; offset += 64 * 1024) {
+            qspi_sector_erase(POP_BLOB_FLASH_OFFSET + offset);
+        }
+
+        LOG_INFO("LAUNCHER", "Copying blob chunks to QSPI...");
+        uint8_t *copy_buf = malloc(16 * 1024);
+        if (copy_buf) {
+            uint32_t bytes_written = 0;
+            f_lseek(&file, 0); // rewind
+            while (bytes_written < blob_size) {
+                uint32_t to_read = blob_size - bytes_written;
+                if (to_read > 16 * 1024) to_read = 16 * 1024;
+
+                f_read(&file, copy_buf, to_read, &read_bytes);
+                qspi_write_buffer(POP_BLOB_FLASH_OFFSET + bytes_written, copy_buf, to_read);
+                bytes_written += to_read;
+            }
+            free(copy_buf);
+            LOG_INFO("LAUNCHER", "Blob flashing complete!");
+        } else {
+            LOG_ERROR("LAUNCHER", "Failed to allocate copy buffer!");
+        }
+
+        qspi_enable_memorymapped_mode();
+    } else {
+        LOG_INFO("LAUNCHER", "pop.blob already cached in QSPI flash.");
+    }
+
+    f_close(&file);
+}
+
 static void launcher_update(uint32_t time) {
     (void)time;
     
@@ -202,9 +295,25 @@ static void launcher_update(uint32_t time) {
             char path[300];
             snprintf(path, sizeof(path), "%s/%s", current_directory, game_list[selected_game].filename);
             LOG_INFO(TAG, "Launching: %s", path);
-            
+
+            /* P5 (b46): show "Loading. . . ." BEFORE the blocking install —
+             * the QSPI erase+write takes ~1.5 s with no render happening
+             * (HW: "long interval until the Loading screen appeared" after
+             * selecting the game). Drawn + flipped here so it stays on
+             * screen for the whole install. */
+            blit_fb.pen = (blit_pen_t){20, 20, 25, 255};
+            blit_surface_clear(&blit_fb);
+            blit_fb.pen = (blit_pen_t){255, 255, 255, 255};
+            blit_surface_text(&blit_fb, "Loading. . . .", &blit_minimal_font,
+                              blit_point_init(160, 110), true, BLIT_ALIGN_CENTER_H);
+            bsp_display_flip();
+
             if (strstr(path, "doom.blit") != NULL) {
                 check_and_flash_doom_wad();
+            }
+            
+            if (strstr(path, "pop.blit") != NULL) {
+                check_and_flash_pop_blob();
             }
             
             if (flash_install_from_sd(path, 0)) {

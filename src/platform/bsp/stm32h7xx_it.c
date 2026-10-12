@@ -39,16 +39,67 @@ static void debug_uart_puts(const char *s) {
     }
 }
 
-void NMI_Handler(void) {
-    debug_uart_puts("\n*** NMI HANDLER ***\n");
-    while (1) {}
-}
-
 static void debug_uart_puthex(uint32_t val) {
     const char hex_chars[] = "0123456789ABCDEF";
     for (int i = 7; i >= 0; i--) {
         debug_uart_putc(hex_chars[(val >> (i * 4)) & 0xF]);
     }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Crash-log instrumentation                                                   */
+/*                                                                             */
+/* The fault handlers below used to print to USART3 and then hang forever —    */
+/* invisible on the USB CDC and unrecoverable. Instead they now:               */
+/*   1. dump the frame to USART3 (keep, for hardware-UART users)               */
+/*   2. record the frame at BLIT_CRASH_LOG_ADDR (fixed DTCM address; SRAM is   */
+/*      retained across NVIC_SystemReset, and neither firmware .bss/.data nor  */
+/*      the standalone app's sections touch that address)                      */
+/*   3. NVIC_SystemReset() so the device recovers and main() prints the log    */
+/*      over the CDC logger on the next boot.                                  */
+/* -------------------------------------------------------------------------- */
+
+static volatile uint32_t *crash_log(void) { return (volatile uint32_t *)BLIT_CRASH_LOG_ADDR; }
+
+void blit_crash_log_store(uint32_t kind, uint32_t pc, uint32_t lr, uint32_t psr,
+                          uint32_t cfsr, uint32_t hfsr, uint32_t mmfar, uint32_t bfar) {
+    volatile uint32_t *log = crash_log();
+    log[0] = BLIT_CRASH_LOG_MAGIC;
+    log[1] = kind;
+    log[2] = pc;
+    log[3] = lr;
+    log[4] = psr;
+    log[5] = cfsr;
+    log[6] = hfsr;
+    log[7] = mmfar;
+    log[8] = bfar;
+    __DSB();
+}
+
+int blit_crash_log_consume(uint32_t *kind, uint32_t *pc, uint32_t *lr, uint32_t *psr,
+                           uint32_t *cfsr, uint32_t *hfsr, uint32_t *mmfar, uint32_t *bfar) {
+    volatile uint32_t *log = crash_log();
+    if (log[0] != BLIT_CRASH_LOG_MAGIC) {
+        return 0;
+    }
+    if (kind)  *kind  = log[1];
+    if (pc)    *pc    = log[2];
+    if (lr)    *lr    = log[3];
+    if (psr)   *psr   = log[4];
+    if (cfsr)  *cfsr  = log[5];
+    if (hfsr)  *hfsr  = log[6];
+    if (mmfar) *mmfar = log[7];
+    if (bfar)  *bfar  = log[8];
+    log[0] = 0; /* consume */
+    __DSB();
+    return 1;
+}
+
+void NMI_Handler(void) {
+    debug_uart_puts("\n*** NMI HANDLER ***\n");
+    blit_crash_log_store(5, 0, 0, 0, 0, 0, 0, 0);
+    NVIC_SystemReset();
+    while (1) {}
 }
 
 __attribute__((used, noinline)) void hard_fault_handler_c(uint32_t *stack);
@@ -64,52 +115,50 @@ __attribute__((naked)) void HardFault_Handler(void) {
 }
 
 __attribute__((used, noinline)) void hard_fault_handler_c(uint32_t *stack) {
-    uint32_t r0  = stack[0];
-    uint32_t r1  = stack[1];
-    uint32_t r2  = stack[2];
-    uint32_t r3  = stack[3];
-    uint32_t r12 = stack[4];
     uint32_t lr  = stack[5];
     uint32_t pc  = stack[6];
     uint32_t psr = stack[7];
 
-    debug_uart_puts("\n*** HARD FAULT ***\n");
-    debug_uart_puts("R0   = 0x"); debug_uart_puthex(r0); debug_uart_puts("\n");
-    debug_uart_puts("R1   = 0x"); debug_uart_puthex(r1); debug_uart_puts("\n");
-    debug_uart_puts("R2   = 0x"); debug_uart_puthex(r2); debug_uart_puts("\n");
-    debug_uart_puts("R3   = 0x"); debug_uart_puthex(r3); debug_uart_puts("\n");
-    debug_uart_puts("R12  = 0x"); debug_uart_puthex(r12); debug_uart_puts("\n");
-    debug_uart_puts("LR   = 0x"); debug_uart_puthex(lr); debug_uart_puts("\n");
-    debug_uart_puts("PC   = 0x"); debug_uart_puthex(pc); debug_uart_puts("\n");
-    debug_uart_puts("PSR  = 0x"); debug_uart_puthex(psr); debug_uart_puts("\n");
-
     uint32_t cfsr = SCB->CFSR;
     uint32_t hfsr = SCB->HFSR;
-    uint32_t dfsr = SCB->DFSR;
     uint32_t mmfar = SCB->MMFAR;
     uint32_t bfar = SCB->BFAR;
 
+    debug_uart_puts("\n*** HARD FAULT ***\n");
+    debug_uart_puts("PC   = 0x"); debug_uart_puthex(pc); debug_uart_puts("\n");
+    debug_uart_puts("LR   = 0x"); debug_uart_puthex(lr); debug_uart_puts("\n");
+    debug_uart_puts("PSR  = 0x"); debug_uart_puthex(psr); debug_uart_puts("\n");
     debug_uart_puts("CFSR = 0x"); debug_uart_puthex(cfsr); debug_uart_puts("\n");
-    debug_uart_puts("HFSR = 0x"); debug_uart_puthex(hfsr); debug_uart_puts("\n");
-    debug_uart_puts("DFSR = 0x"); debug_uart_puthex(dfsr); debug_uart_puts("\n");
-    debug_uart_puts("MMFAR= 0x"); debug_uart_puthex(mmfar); debug_uart_puts("\n");
     debug_uart_puts("BFAR = 0x"); debug_uart_puthex(bfar); debug_uart_puts("\n");
 
+    blit_crash_log_store(1, pc, lr, psr, cfsr, hfsr, mmfar, bfar);
+    NVIC_SystemReset();
     while (1) {}
 }
 
 void MemManage_Handler(void) {
     debug_uart_puts("\n*** MEM MANAGE FAULT ***\n");
+    uint32_t cfsr = SCB->CFSR;
+    uint32_t mmfar = SCB->MMFAR;
+    blit_crash_log_store(2, 0, 0, 0, cfsr, 0, mmfar, 0);
+    NVIC_SystemReset();
     while (1) {}
 }
 
 void BusFault_Handler(void) {
     debug_uart_puts("\n*** BUS FAULT ***\n");
+    uint32_t cfsr = SCB->CFSR;
+    uint32_t bfar = SCB->BFAR;
+    blit_crash_log_store(3, 0, 0, 0, cfsr, 0, 0, bfar);
+    NVIC_SystemReset();
     while (1) {}
 }
 
 void UsageFault_Handler(void) {
     debug_uart_puts("\n*** USAGE FAULT ***\n");
+    uint32_t cfsr = SCB->CFSR;
+    blit_crash_log_store(4, 0, 0, 0, cfsr, 0, 0, 0);
+    NVIC_SystemReset();
     while (1) {}
 }
 void SVC_Handler(void) {}

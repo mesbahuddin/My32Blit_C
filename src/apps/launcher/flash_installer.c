@@ -98,6 +98,17 @@ bool flash_install_from_sd(const char *filename, uint32_t flash_offset) {
         return false;
     }
 
+    /* NOTE (b46 reverted): an install-skip (compare the SD payload against
+     * the mapped flash, skip the erase+write when identical) was added
+     * here, but it toggled the QSPI out of command mode and back via
+     * qspi_enable/disable_memorymapped_mode() — and disable does a full
+     * RCC force-reset + re-init. That left the flash in a state where the
+     * FOLLOWING launch from flash read garbage and the device rebooted
+     * (HW: pop loaded twice — the two installs — then the third launch
+     * (the skip path) failed and it wouldn't load again). Reverted to the
+     * proven always-install; the ~1.4 s install is acceptable. Revisit
+     * with a command-mode read (no mode toggling) if wanted later. */
+
     // 4. Erase QSPI sectors
     LOG_INFO(TAG, "Erasing flash at 0x%08lX...", flash_offset);
     for (uint32_t offset = 0; offset < app_size; offset += QSPI_FLASH_SECTOR_SIZE) {

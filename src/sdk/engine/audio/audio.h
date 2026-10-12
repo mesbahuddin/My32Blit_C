@@ -79,4 +79,9 @@ bool blit_is_audio_playing(void);
 void blit_audio_render_buffer(uint16_t *buffer, uint32_t samples);
 void blit_audio_set_volume(float volume);
 
+/* P6: game-PCM ring (22050 Hz mono 16-bit). The SDL shim pushes
+ * SDLPoP's mixed audio; the TIM6 ISR pops it inside blit_get_audio_frame. */
+void blit_audio_pcm_push(const int16_t *samples, int count);
+int  blit_audio_pcm_fill(void);
+
 #endif // BLIT_AUDIO_H

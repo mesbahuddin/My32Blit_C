@@ -16,6 +16,7 @@
 #include "launcher_menu.h"
 #include "logger/logger.h"
 #include "stm32h7xx_hal.h"
+#include "stm32h7xx_it.h"
 #include "ff.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +72,25 @@ main(void)
     HAL_Delay(2000);
 
     LOG_INFO("MAIN", "Engine Booting...");
+
+    /* Report a crash that occurred on the previous boot (core fault handlers
+     * record the frame to retained DTCM SRAM, then reset instead of hanging —
+     * see stm32h7xx_it.c). */
+    {
+        uint32_t kind, pc, lr, psr, cfsr, hfsr, mmfar, bfar;
+        if (blit_crash_log_consume(&kind, &pc, &lr, &psr, &cfsr, &hfsr, &mmfar, &bfar)) {
+            static const char *names[] = {
+                "?", "HARD FAULT", "MEM MANAGE FAULT", "BUS FAULT", "USAGE FAULT", "NMI"
+            };
+            LOG_ERROR("MAIN", "*** CRASH ON PREVIOUS BOOT: %s ***",
+                      (kind >= 1 && kind <= 5) ? names[kind] : "UNKNOWN");
+            LOG_ERROR("MAIN", "    PC=0x%08lX  LR=0x%08lX  PSR=0x%08lX",
+                      (unsigned long)pc, (unsigned long)lr, (unsigned long)psr);
+            LOG_ERROR("MAIN", "    CFSR=0x%08lX  HFSR=0x%08lX  MMFAR=0x%08lX  BFAR=0x%08lX",
+                      (unsigned long)cfsr, (unsigned long)hfsr,
+                      (unsigned long)mmfar, (unsigned long)bfar);
+        }
+    }
 
     /* Initialize App Manager */
     blit_app_manager_init();

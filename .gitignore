@@ -5,3 +5,6 @@ build/
 *.elf
 *.hex
 *.map
+
+# repowise API keys (local)
+.repowise/.env

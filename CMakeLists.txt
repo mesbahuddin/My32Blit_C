@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 include(cmake/microcontrollers/common.cmake)
 
 # Set the project name
-project(My32Blit_C)
+project(My32Blit_C)  
 
 # Enable C, C++, and ASM languages
 enable_language(C CXX ASM)

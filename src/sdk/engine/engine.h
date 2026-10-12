@@ -32,6 +32,10 @@ uint32_t blit_random(void);
 const char *blit_get_launch_path(void);
 void blit_set_launch_path(const char *path);
 
+/** @brief Cache an SD file into QSPI flash at the given offset (P2).
+ *  @return 0 on success/already-cached, nonzero on failure. */
+int blit_cache_file(const char *sd_path, uint32_t flash_offset);
+
 /** @brief Reboot into DFU bootloader for firmware update. */
 void blit_enter_dfu(void);
 
