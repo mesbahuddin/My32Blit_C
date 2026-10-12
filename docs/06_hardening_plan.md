@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Status: Phase 0 infrastructure implemented; clean-source validation pending. P1–P5 fixes have not started.
+Prepared: 12 October 2026. Status: Phase 0 complete, including committed clean-source validation. P1–P5 fixes have not started.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -26,7 +26,7 @@ Do correctness work first. Optional product features enter only after the releva
 
 ## P0 — Baseline and repeatable verification
 
-Status: verification infrastructure implemented; fresh builds and all 14 checks run, with 10 passing and four expected failures. Strict tools-only mode correctly exits 1. Committed clean-source export validation is the remaining P0 gate.
+Status: complete. Fresh builds and all 14 checks run, with 10 passing and four expected failures. Strict tools-only mode correctly exits 1. Fresh exports of the three committed repositories reproduce both builds and all checks using the verified Python environment. See [Phase 0 results](08_phase0_results.md).
 
 - Move useful audit checks into maintained tests, avoiding absolute workspace paths.
 - Add a single documented command for tool tests and fresh firmware/template builds; capture warnings and errors rather than suppressing them.
@@ -151,7 +151,7 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] Commit the pre-fix current state.
 - [x] Record audit evidence and fresh build results.
 - [x] Write phased plan and feature proposals.
-- [ ] P0 maintained regression/build workflow (implemented; committed clean-source validation pending).
+- [x] P0 maintained regression/build workflow, including committed clean-source export validation.
 - [ ] P1 RAM ownership and startup fixes.
 - [ ] P2 asset/packaging contract fixes.
 - [ ] P3 installer/cache integrity fixes.
