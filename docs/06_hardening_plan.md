@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Status: planning complete; implementation has not started.
+Prepared: 12 October 2026. Status: Phase 0 infrastructure implemented; clean-source validation pending. P1–P5 fixes have not started.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -14,7 +14,7 @@ These are three independent Git repositories. Each now has an active branch name
 | My32Blit_C_Tools | `db56b91` | Current code baseline plus existing project instructions/configuration |
 | My32Blit_C_Boilerplate | `74bf792` | Current code baseline plus existing project instructions/configuration |
 
-Generated `.repowise` and `.gitnexus` databases/indexes were excluded and remain untouched locally. The audit build outputs are outside the three repositories. No baseline commit was pushed. The deleted SDK manuals were preserved as deletions in the baseline; corrected documentation will be introduced later rather than silently restoring outdated guidance.
+Generated `.repowise` and `.gitnexus` databases/indexes were excluded from baseline commits. On 12 October 2026 the user requested their deletion: all six such directories across the workspace were removed, including those in Doom and Examples. Phase 0 adds ignore rules in the three implementation repositories. The audit build outputs are outside the three repositories. No baseline commit was pushed. The deleted SDK manuals were preserved as deletions in the baseline; corrected documentation will be introduced later rather than silently restoring outdated guidance.
 
 All implementation and documentation commits for this plan must stay on these branches. Before editing, confirm the current branch. Keep commits small and organized by the phase identifiers below. Never reset away the baseline or mix unrelated game-port changes into a fix. Record the compatible commit from each repository at release milestones: the same branch name does not automatically synchronize their histories.
 
@@ -26,7 +26,7 @@ Do correctness work first. Optional product features enter only after the releva
 
 ## P0 — Baseline and repeatable verification
 
-Status: branches and baseline commits complete; verification infrastructure remains to implement.
+Status: verification infrastructure implemented; fresh builds and all 14 checks run, with 10 passing and four expected failures. Strict tools-only mode correctly exits 1. Committed clean-source export validation is the remaining P0 gate.
 
 - Move useful audit checks into maintained tests, avoiding absolute workspace paths.
 - Add a single documented command for tool tests and fresh firmware/template builds; capture warnings and errors rather than suppressing them.
@@ -35,6 +35,8 @@ Status: branches and baseline commits complete; verification infrastructure rema
 - Record compiler, CMake, Ninja, Python, and dependency versions actually used. Pin a tested Python environment with a deliberate update policy, rather than upgrading packages blindly.
 
 Gate: a clean checkout with documented prerequisites reproduces the baseline builds and the focused audit failures. Keep tests local/offline when possible. No device flashing is part of this gate.
+
+Workflow: [Phase 0 verification](../../My32Blit_C_Tools/docs/verification.md). Run `verify_workspace.py` using the pinned environment. Reports preserve memory/sprite evidence; runtime allocator/loader tests and all 12 defect closures are later-phase work. P0 also captured PK decompression returning padding bits as extra pixels, to be fixed in P2.
 
 ## P1 — RAM ownership and startup correctness
 
@@ -149,7 +151,7 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] Commit the pre-fix current state.
 - [x] Record audit evidence and fresh build results.
 - [x] Write phased plan and feature proposals.
-- [ ] P0 maintained regression/build workflow.
+- [ ] P0 maintained regression/build workflow (implemented; committed clean-source validation pending).
 - [ ] P1 RAM ownership and startup fixes.
 - [ ] P2 asset/packaging contract fixes.
 - [ ] P3 installer/cache integrity fixes.

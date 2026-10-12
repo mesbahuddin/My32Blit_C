@@ -8,3 +8,7 @@ build/
 
 # repowise API keys (local)
 .repowise/.env
+
+# Generated code indexes and caches
+.repowise/
+.gitnexus/

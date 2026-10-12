@@ -2,6 +2,10 @@
 
 `My32Blit_C` is a clean-room C port of the 32Blit SDK and firmware. It provides a lightweight, highly optimized C API for developing games and applications for the **32Blit** retro console, bypassing the C++ overhead while maintaining maximum hardware performance and structural cleanliness.
 
+See [baseline verification](docs/07_verification.md) for the coordinated
+regression and fresh-build command, and [the hardening plan](docs/06_hardening_plan.md)
+for the phased corrections. Known audit failures are still pending.
+
 ---
 
 ## 🚀 Key Features
