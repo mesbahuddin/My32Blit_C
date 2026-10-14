@@ -75,8 +75,9 @@ after 20 seconds. Framebuffer PNGs and runtime logs are in the same audit folder
 
 COM3 (ST-LINK Virtual COM Port) captures were empty both after programming
 (25 seconds) and after reset (20 seconds). This does not establish UART wiring
-or logging functionality. No device USB CDC port was enumerated. Physical
-display/control observations, game launch/relaunch, metadata assets, save/load,
+or logging functionality. No device USB CDC port was enumerated. The user
+confirmed that the launcher is visible on the physical screen and responds to
+directional controls. Game launch/relaunch, metadata assets, save/load,
 and ADC integrity remain unverified. Neither installed game was launched;
 the known Prince allocator conflict remains a release blocker.
 
