@@ -53,6 +53,33 @@ CPU emulation does not model peripheral timing, cache/DMA coherency, or a physic
 
 ## Compatibility limits and remaining acceptance checks
 
+### Device checks, 14 October 2026
+
+The P1 firmware from `verification.json` above was programmed at `0x08000000`
+through ST-LINK probe `0026002B3133510637363734` on the connected STM32H7
+(device ID `0x450`, revision V, 128 KiB internal flash). CubeProgrammer 2.23.0
+reported successful download verification. Binary SHA256:
+`B1EE78B9DC6C46D639F835F3E210AA626F69A2D075901738C5DCB26BFC13E228`.
+
+Before programming, the complete 128 KiB internal flash was backed up to
+workspace `.audit-20261014/device-p1/internal-flash-before.bin` (SHA256
+`9DECD53B7000F18D6EBD6CC39A44F3E3CBB6E12CF906546CD15E6374327E36FC`).
+Programming targeted internal flash; SD and QSPI game storage were not programmed.
+
+Live SWD inspection confirmed a running core, advancing HAL tick, and zero
+CFSR/HFSR. The firmware heap break stayed at `0x300074E0`, within its reserved
+`0x300074C0..0x3000C000` interval. Framebuffer readback showed the launcher and
+SD game entries (`POP.BLIT`, `DOOM.BLIT`). A subsequent software reset and run
+returned to the same launcher, with the same heap break and clear fault status
+after 20 seconds. Framebuffer PNGs and runtime logs are in the same audit folder.
+
+COM3 (ST-LINK Virtual COM Port) captures were empty both after programming
+(25 seconds) and after reset (20 seconds). This does not establish UART wiring
+or logging functionality. No device USB CDC port was enumerated. Physical
+display/control observations, game launch/relaunch, metadata assets, save/load,
+and ADC integrity remain unverified. Neither installed game was launched;
+the known Prince allocator conflict remains a release blocker.
+
 Rebuild applications against linker version 5 to adopt the safe custom-memory ranges. Legacy binaries with custom sections extending into firmware/retained areas cannot be certified by these host checks. API major-version negotiation is unchanged; comprehensive compatibility negotiation is P4 work.
 
 Prince's current `src/z_zone.c` manually starts its extra zone at `0x30000800`, bypassing the linker and overlapping resident firmware D2. It must use a verified app-owned interval and its working set must be measured again before running with this firmware. That port's source is outside the three hardening branches and was not edited. Compilation cannot catch this hard-coded allocator violation. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.
