@@ -1,6 +1,6 @@
 # Phase 1: RAM ownership and startup
 
-Updated 14 October 2026. Implementation and CPU/build validation complete. Firmware boot/display/controls are verified on hardware. Standalone launch/relaunch and game working-set validation remain pending; the release gate is not complete.
+Updated 14 October 2026. Implementation and CPU/build validation complete. Firmware boot/display/controls and standalone diagnostic launch/warm-reset relaunch are verified on hardware. Game working-set and remaining metadata/ADC integrity checks are pending; the release gate is not complete.
 
 ## Corrected ownership
 
@@ -110,6 +110,22 @@ to `/games/p1_memory.blit`. Both copies were verified by SHA256; paths, sizes
 and hashes are in `.audit-20261014/device-p1/deployment.json`. Safe ejection was
 requested before the device launch checks. Game assets and saves were retained.
 
+The user confirmed that the diagnostic showed PASS/7F with advancing frames,
+then passed again after exiting and relaunching. SWD readback recorded mask
+`0x7F` on both runs, frame counts 1,040 and 935 respectively, and clear CFSR/HFSR.
+Between runs, all six initialized/zeroed normal/HOT/D2 values were independently
+read as the intended dirty pattern `0xA5A5A5A5`. Firmware heap break was
+`0x30007704`, inside its partition. Runtime and dirty-section logs are in the
+device audit folder. Framebuffer captures after the replies show the launcher:
+the user had already exited, so those images are not diagnostic screen evidence.
+
+HOME long-press, the menu's Exit action, and the firmware exit API currently
+call `NVIC_SystemReset`. The observed relaunch therefore uses a warm reset,
+with retained application SRAM, rather than a same-boot app switch. The startup
+test passed for this supported exit path; same-boot lifecycle cleanup is not
+certified. USB CDC now enumerates as COM7 and boot logging was captured there;
+COM3 is the separate ST-LINK port.
+
 Rebuild applications against linker version 5 to adopt the safe custom-memory ranges. Legacy binaries with custom sections extending into firmware/retained areas cannot be certified by these host checks. API major-version negotiation is unchanged; comprehensive compatibility negotiation is P4 work.
 
 Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`, overlapping resident firmware D2. The corrected package uses the app-owned interval, but its reduced pool still requires actual game working-set checks. Older copies remain incompatible. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.
@@ -119,7 +135,8 @@ Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`
 - [x] Initialize/clear custom app and firmware sections.
 - [x] Compile firmware, boilerplate, Doom, and Prince.
 - [x] Execute CPU boundary/startup checks and negative linker checks.
-- [ ] Device launch/relaunch and metadata/display/ADC integrity checks.
+- [x] Diagnostic device launch and warm-reset relaunch pass all startup/heap checks.
+- [ ] Complete metadata/display/ADC integrity checks and same-boot lifecycle validation.
 - [x] Adapt Prince's D2 zone and measure the corrected pool through ARM execution.
 - [ ] Measure Prince's game working set on hardware.
 - [ ] Device smoke checks for representative game ports.
