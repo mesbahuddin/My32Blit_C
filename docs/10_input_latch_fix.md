@@ -29,7 +29,12 @@ Report: workspace
 Firmware download verification succeeded. Binary SHA256:
 `59C1E48CB8512E9C1CE5732D56CD6C6BA15F0F5D54A75020C2922CE6E8D0AE19`.
 Input reproduction and flash logs are in `.audit-20261014/device-p1/`.
-Physical release confirmation remains pending.
+The user confirmed the movement bug was fixed after retesting physical RIGHT
+and LEFT release. Live SWD inspection while the QSPI game was active showed
+button state/raw state zero, independent joystick D-pad state zero, and clear
+CFSR/HFSR. The analog X value remained in the hysteresis band, confirming that
+it no longer inherited a physical button's held state. Evidence:
+`.audit-20261014/device-p1/input-fix-confirmed.log`.
 
 This fix isolates input sources; it does not recalibrate the stick. Separately,
 the existing calibration loader treats `blit_load_data`'s boolean success as a
