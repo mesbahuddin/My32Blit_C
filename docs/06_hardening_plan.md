@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Status: Phase 0 complete. P1 implementation and host validation complete; hardware/port acceptance pending. P2–P5 fixes have not started.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 complete. P1 core memory and Prince smoke checks passed; remaining acceptance is tracked separately. P2 code/host checks pass; device offset/render acceptance is pending. P3–P5 remain pending beyond targeted prerequisites.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -162,7 +162,7 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] Write phased plan and feature proposals.
 - [x] P0 maintained regression/build workflow, including committed clean-source export validation.
 - [ ] P1 RAM ownership and startup acceptance (code/CPU/build checks complete; hardware/Prince compatibility pending).
-- [ ] P2 asset/packaging contract fixes.
+- [ ] P2 hardware acceptance (code/strict host checks complete; see docs/11_phase2_contracts.md).
 - [ ] P3 installer/cache integrity fixes.
 - [ ] P4 API/save/output fixes.
 - [ ] P5 build/docs/release validation.

@@ -95,6 +95,17 @@ main(void)
     /* Initialize App Manager */
     blit_app_manager_init();
 
+#ifdef BLIT_TEST_APP_PATH
+    /* Opt-in hardware relocation test. Standard builds never enter here.
+     * This overwrites only the selected app-cache sectors, not game assets. */
+    LOG_INFO("TEST", "Installing %s at 0x%08lX", BLIT_TEST_APP_PATH, (unsigned long)BLIT_TEST_APP_OFFSET);
+    if (flash_install_from_sd(BLIT_TEST_APP_PATH, BLIT_TEST_APP_OFFSET)) {
+        blit_app_launch_from_flash(BLIT_TEST_APP_OFFSET);
+        blit_app_manager_run();
+    }
+    LOG_ERROR("TEST", "Test package installation failed; returning to launcher");
+#endif
+
     /* Graphical Launcher */
     blit_game_browser_scan();
     blit_app_manager_set_app(&blit_launcher_app);

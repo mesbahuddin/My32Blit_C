@@ -1,85 +1,55 @@
 #include "metadata.h"
-#include "logger/logger.h"
+#include "engine/graphics/decode/sprite.h"
 #include <string.h>
 
-#define TAG "METADATA"
+static uint16_t u16(const uint8_t *p) { return (uint16_t)p[0] | ((uint16_t)p[1] << 8); }
+static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
+static void text(char *dest, const uint8_t **source, size_t length) {
+    memcpy(dest, *source, length); dest[length] = '\0'; *source += length;
+}
 
-static const char *META_MAGIC = "BLITMETA";
-
-bool blit_metadata_parse(const uint8_t *buffer, uint32_t size, blit_metadata_t *metadata) {
-    if (!buffer || size < 8) return false;
-
-    // Scan from the end for BLITMETA
-    const uint8_t *ptr = NULL;
-    for (int i = (int)size - 8; i >= 0; i--) {
-        if (memcmp(&buffer[i], META_MAGIC, 8) == 0) {
-            ptr = &buffer[i + 8];
-            break;
+static bool parse(const uint8_t *buffer, uint32_t size, blit_metadata_t *metadata, bool prefix_only) {
+    if (!buffer || !metadata || size < 10) return false;
+    const uint8_t *payload = NULL, *end = NULL;
+    /* Fixed fields through the file-type count occupy 363 payload bytes. */
+    for (size_t i = size - 10 + 1; i-- > 0;) {
+        if (prefix_only && i) continue;
+        if (memcmp(buffer + i, "BLITMETA", 8)) continue;
+        uint16_t length = u16(buffer + i + 8);
+        if (length < 363 || size - i - 10 < 363 || (!prefix_only && length > size - i - 10)) continue;
+        if (memcmp(buffer + i + 10 + 208, "BLITTYPE", 8)) continue;
+        payload = buffer + i + 10;
+        end = length > size - i - 10 ? buffer + size : payload + length;
+        break;
+    }
+    if (!payload) return false;
+    blit_metadata_t parsed = {0};
+    const uint8_t *p = payload + 20;
+    text(parsed.title, &p, 25); text(parsed.description, &p, 129);
+    text(parsed.version, &p, 17); text(parsed.author, &p, 17);
+    p += 8;
+    text(parsed.category, &p, 17); text(parsed.url, &p, 129);
+    unsigned filetypes = *p++;
+    if ((size_t)(end - p) < filetypes * 5u) return false;
+    p += filetypes * 5u;
+    for (unsigned image = 0; image < 2; ++image) {
+        if (end - p < 12 || memcmp(p, "SPRITE", 6)) break;
+        uint32_t length = u32(p + 8);
+        if (length < 18 || length > (size_t)(end - p)) break;
+        blit_sprite_view_t view;
+        if (blit_sprite_parse(p, length, &view) && blit_sprite_decode(&view, NULL, 0)) {
+            if (!image) { parsed.icon_data = (uint8_t *)p; parsed.icon_size = length; }
+            else { parsed.splash_data = (uint8_t *)p; parsed.splash_size = length; }
         }
+        /* Legacy invalid images are omitted while their text remains readable. */
+        p += length;
     }
-
-    if (!ptr) {
-        LOG_DEBUG(TAG, "No BLITMETA header found");
-        return false;
-    }
-
-    // Skip data length (2), checksum (4), and date (16)
-    ptr += 2 + 4 + 16;
-
-    // Title (25 bytes)
-    memcpy(metadata->title, ptr, 25);
-    metadata->title[25] = '\0';
-    ptr += 25;
-
-    // Description (129 bytes)
-    memcpy(metadata->description, ptr, 129);
-    metadata->description[129] = '\0';
-    ptr += 129;
-
-    // Version (17 bytes)
-    memcpy(metadata->version, ptr, 17);
-    metadata->version[17] = '\0';
-    ptr += 17;
-
-    // Author (17 bytes)
-    memcpy(metadata->author, ptr, 17);
-    metadata->author[17] = '\0';
-    ptr += 17;
-
-    // BLITTYPE magic (8 bytes)
-    if (memcmp(ptr, "BLITTYPE", 8) == 0) {
-        ptr += 8;
-    }
-
-    // Category (17 bytes)
-    memcpy(metadata->category, ptr, 17);
-    metadata->category[17] = '\0';
-    ptr += 17;
-
-    // URL (129 bytes)
-    memcpy(metadata->url, ptr, 129);
-    metadata->url[129] = '\0';
-    ptr += 129;
-
-    // Parse icon SPRITE data (if present)
-    if (ptr + 12 <= buffer + size && memcmp(ptr, "SPRITE", 6) == 0) {
-        uint32_t icon_size = *(uint32_t*)(ptr + 8);
-        if (ptr + 12 + icon_size <= buffer + size) {
-            metadata->icon_data = (uint8_t*)ptr;
-            metadata->icon_size = 12 + icon_size;
-            ptr += 12 + icon_size;
-        }
-    }
-
-    // Parse splash SPRITE data (if present)
-    if (ptr + 12 <= buffer + size && memcmp(ptr, "SPRITE", 6) == 0) {
-        uint32_t splash_size = *(uint32_t*)(ptr + 8);
-        if (ptr + 12 + splash_size <= buffer + size) {
-            metadata->splash_data = (uint8_t*)ptr;
-            metadata->splash_size = 12 + splash_size;
-        }
-    }
-
-    LOG_INFO(TAG, "Parsed Metadata: %s by %s", metadata->title, metadata->author);
+    *metadata = parsed;
     return true;
+}
+bool blit_metadata_parse(const uint8_t *buffer, uint32_t size, blit_metadata_t *metadata) {
+    return parse(buffer, size, metadata, false);
+}
+bool blit_metadata_parse_prefix(const uint8_t *buffer, uint32_t size, blit_metadata_t *metadata) {
+    return parse(buffer, size, metadata, true);
 }

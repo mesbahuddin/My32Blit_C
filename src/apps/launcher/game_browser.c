@@ -3,6 +3,7 @@
 #include "logger/logger.h"
 #include <string.h>
 #include <stdio.h>
+#include "engine/blit_executable.h"
 
 #define TAG "BROWSER"
 
@@ -111,15 +112,32 @@ bool blit_game_browser_get_metadata(int index, blit_metadata_t *metadata) {
     uint32_t fsize = f_size(&file);
     if (fsize < 8) { f_close(&file); return false; }
 
-    // Read the end of the file where metadata lives
-    uint32_t read_size = (fsize > 4096) ? 4096 : fsize;
-    f_lseek(&file, fsize - read_size);
-    
+    // Locate metadata through the RELO/BLIT lengths, not a fixed tail window.
+    uint32_t prefix[2], binary_start = 0;
     UINT br;
-    f_read(&file, blit_shared_buffer, read_size, &br);
+    if (f_read(&file, prefix, 8, &br) != FR_OK || br != 8) { f_close(&file); return false; }
+    if (memcmp(prefix, "RELO", 4) == 0) {
+        if (prefix[1] > (fsize - 8) / 4u) { f_close(&file); return false; }
+        binary_start = 8 + prefix[1] * 4u;
+    }
+    blit_game_header_t header;
+    if (binary_start > fsize || fsize - binary_start < sizeof(header) ||
+        f_lseek(&file, binary_start) != FR_OK || f_read(&file, &header, sizeof(header), &br) != FR_OK ||
+        br != sizeof(header) || header.magic != BLIT_GAME_MAGIC || header.end < 0x90000000u + sizeof(header)) {
+        f_close(&file); return false;
+    }
+    uint32_t binary_size = header.end - 0x90000000u;
+    if (binary_size > fsize - binary_start) { f_close(&file); return false; }
+    uint32_t metadata_start = binary_start + binary_size;
+    uint32_t read_size = fsize - metadata_start;
+    if (read_size > sizeof(blit_shared_buffer)) read_size = sizeof(blit_shared_buffer);
+    if (f_lseek(&file, metadata_start) != FR_OK ||
+        f_read(&file, blit_shared_buffer, read_size, &br) != FR_OK || br != read_size) {
+        f_close(&file); return false;
+    }
     f_close(&file);
 
-    return blit_metadata_parse(blit_shared_buffer, br, metadata);
+    return blit_metadata_parse_prefix(blit_shared_buffer, br, metadata);
 }
 
 bool blit_game_browser_delete(int index) {

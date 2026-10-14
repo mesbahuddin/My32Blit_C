@@ -40,6 +40,17 @@ include(cmake/microcontrollers/stm32h7-gcc.cmake)
 # --- Target Execution ---
 
 add_executable(${CMAKE_PROJECT_NAME})
+set(BLIT_TEST_APP_PATH "" CACHE STRING "Test-only SD package to install/launch automatically at boot")
+set(BLIT_TEST_APP_OFFSET "65536" CACHE STRING "Test-only QSPI install offset (64 KiB aligned)")
+if(BLIT_TEST_APP_PATH)
+    math(EXPR BLIT_TEST_APP_OFFSET_VALUE "${BLIT_TEST_APP_OFFSET}")
+    math(EXPR BLIT_TEST_APP_OFFSET_REMAINDER "${BLIT_TEST_APP_OFFSET_VALUE} % 65536")
+    if(BLIT_TEST_APP_OFFSET_VALUE LESS 0 OR BLIT_TEST_APP_OFFSET_VALUE GREATER_EQUAL 8388608 OR BLIT_TEST_APP_OFFSET_REMAINDER)
+        message(FATAL_ERROR "Test offset must be sector-aligned within the 8 MiB app partition")
+    endif()
+    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+        BLIT_TEST_APP_PATH="${BLIT_TEST_APP_PATH}" BLIT_TEST_APP_OFFSET=${BLIT_TEST_APP_OFFSET_VALUE})
+endif()
 
 # Add STM32CubeMX generated logic (Drivers and Includes)
 add_subdirectory(cmake/stm32cubemx)
@@ -128,6 +139,7 @@ set(ENGINE_SOURCES
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/math/geometry.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/graphics/color.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/graphics/surface.c
+    ${PROJECT_SOURCE_DIR}/src/sdk/engine/graphics/decode/sprite.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/graphics/blend.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/graphics/primitive.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/graphics/font.c

@@ -2,6 +2,7 @@
 #define BLIT_SURFACE_H
 
 #include <stdint.h>
+#include <stddef.h>
 #include "../types/pen.h"
 #include "../types/size.h"
 #include "../types/rect.h"
@@ -32,6 +33,7 @@ struct blit_surface_t {
     blit_pen_blend_func_t pbf;
     blit_blit_blend_func_t bbf;
     blit_pen_get_func_t pgf;
+    uint8_t *owned_data; /* Decoded PK/RL pixels; null for borrowed RW pixels. */
 };
 
 void blit_surface_init(blit_surface_t *s, uint8_t *data, blit_pixel_format_t format, blit_size_t bounds);
@@ -40,9 +42,13 @@ void blit_surface_init(blit_surface_t *s, uint8_t *data, blit_pixel_format_t for
  * @brief  Loads a surface from a packed binary asset (SPRITE format).
  * @param  s      Surface structure to fill.
  * @param  data   Pointer to the SPRITE asset data.
- * @note   Currently only supports 'RW' (uncompressed) type.
+ * @note   Trusted embedded assets only: reads the declared size from the header.
+ *         Use the sized API for file/network data. Unload before reloading.
  */
 void blit_surface_load(blit_surface_t *s, const uint8_t *data);
+bool blit_surface_load_sized(blit_surface_t *s, const uint8_t *data, size_t length);
+/* Releases only decoded pixels; palette and RW pixels remain borrowed. */
+void blit_surface_unload(blit_surface_t *s);
 
 void blit_surface_clear(blit_surface_t *s);
 void blit_surface_pixel(blit_surface_t *s, blit_point_t p);

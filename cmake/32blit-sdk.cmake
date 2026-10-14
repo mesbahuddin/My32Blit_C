@@ -25,6 +25,7 @@ function(blit_executable TARGET_NAME SOURCES METADATA_FILE)
         ${ENGINE_DIR}/math/geometry.c
         ${ENGINE_DIR}/graphics/color.c
         ${ENGINE_DIR}/graphics/surface.c
+        ${ENGINE_DIR}/graphics/decode/sprite.c
         ${ENGINE_DIR}/graphics/blend.c
         ${ENGINE_DIR}/graphics/primitive.c
         ${ENGINE_DIR}/graphics/font.c

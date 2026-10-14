@@ -26,6 +26,11 @@ Firmware and boilerplate `_sbrk` use the same SDK bounds helper and explicit `__
 
 Installer peak allocations are bounded: at most 2,048 relocation entries (8 KiB) and a 4 KiB copy buffer. The count is checked against available file bytes before allocation. The copy buffer is acquired before erasing. Current Doom packages use 1,468 entries and Prince packages use 315. Packages above the cap fail rather than exceeding the firmware budget; scalable streamed relocation processing is a later improvement.
 
+P2 supersedes that table allocation with 64-entry streaming and a 4 KiB heap
+copy buffer. Corrected package tables are larger (Doom 2500, Prince 2564); the
+streamed installer accepts up to 65536 entries without growing heap use. See
+[P2 contracts](11_phase2_contracts.md) for validation and acceptance limits.
+
 Launcher asset-cache and generic cache copy buffers are also reduced to 4 KiB. Full installer relocation validation, flash partition checks, and cache content verification remain P3 work; the whole installer is not yet certified for corrupt packages.
 
 ## Custom-section initialization

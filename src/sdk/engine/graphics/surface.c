@@ -14,6 +14,8 @@
 #include "blend.h"
 #include "engine/blit_executable.h"
 #include "engine/graphics/decode/image.h"
+#include "engine/graphics/decode/sprite.h"
+#include <stdlib.h>
 #ifndef BLIT_APP_BUILD
 #include "ff.h"
 #endif
@@ -30,6 +32,7 @@
  */
 void blit_surface_init(blit_surface_t *s, uint8_t *data, blit_pixel_format_t format, blit_size_t bounds) {
     s->data = data;
+    s->owned_data = NULL;
     s->bounds = bounds;
     s->format = format;
     s->clip = blit_rect_init(0, 0, bounds.w, bounds.h);
@@ -83,26 +86,32 @@ void blit_surface_init(blit_surface_t *s, uint8_t *data, blit_pixel_format_t for
  * @brief  Loads a surface from a packed binary asset (SPRITE format).
  */
 void blit_surface_load(blit_surface_t *s, const uint8_t *data) {
-    if (memcmp(data, "SPRITE", 6) != 0) return;
+    size_t length = data ? ((uint32_t)data[8] | ((uint32_t)data[9] << 8) |
+        ((uint32_t)data[10] << 16) | ((uint32_t)data[11] << 24)) : 0;
+    (void)blit_surface_load_sized(s, data, length);
+}
 
-    char type[3];
-    memcpy(type, data + 6, 2);
-    type[2] = '\0';
+bool blit_surface_load_sized(blit_surface_t *s, const uint8_t *data, size_t length) {
+    if (!s) return false;
+    memset(s, 0, sizeof(*s));
+    blit_sprite_view_t v;
+    if (!blit_sprite_parse(data, length, &v) || !blit_sprite_decode(&v, NULL, 0)) return false;
+    uint8_t *pixels = (uint8_t *)v.pixels;
+    if (v.encoding) {
+        pixels = malloc(v.pixel_count);
+        if (!pixels) return false;
+        if (!blit_sprite_decode(&v, pixels, v.pixel_count)) { free(pixels); return false; }
+    }
+    blit_surface_init(s, pixels, BLIT_FORMAT_P, blit_size_init(v.width, v.height));
+    s->palette = (blit_pen_t *)v.palette;
+    if (v.encoding) s->owned_data = pixels;
+    return true;
+}
 
-    // Skip header(6) + type(2) + size(4)
-    const uint8_t *payload = data + 12;
-
-    uint16_t w = *(uint16_t *)payload;
-    uint16_t h = *(uint16_t *)(payload + 2);
-    // uint8_t format = payload[4]; // Always 2 (P) for now
-    uint16_t palette_count = payload[5];
-    if (palette_count == 0) palette_count = 256;
-
-    blit_pen_t *palette = (blit_pen_t *)(payload + 6);
-    uint8_t *pixels = (uint8_t *)(payload + 6 + (palette_count * 4));
-
-    blit_surface_init(s, pixels, BLIT_FORMAT_P, blit_size_init(w, h));
-    s->palette = palette;
+void blit_surface_unload(blit_surface_t *s) {
+    if (!s) return;
+    free(s->owned_data);
+    memset(s, 0, sizeof(*s));
 }
 
 /**

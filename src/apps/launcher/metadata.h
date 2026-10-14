@@ -44,5 +44,8 @@ typedef struct {
  * @return true if metadata was found and parsed
  */
 bool blit_metadata_parse(const uint8_t *buffer, uint32_t size, blit_metadata_t *metadata);
+/* Metadata begins at buffer[0]; text is read from a bounded prefix. Images
+ * extending past the prefix are omitted. All returned image bytes are borrowed. */
+bool blit_metadata_parse_prefix(const uint8_t *buffer, uint32_t size, blit_metadata_t *metadata);
 
 #endif // BLIT_METADATA_H

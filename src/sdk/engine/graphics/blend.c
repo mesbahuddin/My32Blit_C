@@ -188,9 +188,9 @@ FAST_CODE void blit_blend_rgba_rgb565_blit(const blit_surface_t *src, uint32_t s
 FAST_CODE void blit_blend_p_p_blit(const blit_surface_t *src, uint32_t soff, const blit_surface_t *dest, uint32_t doff, uint32_t cnt, int32_t src_step) {
     uint8_t *s = src->data + soff;
     uint8_t *d = dest->data + doff;
-    uint8_t transparent = dest->transparent_index;
+    uint8_t transparent = src->transparent_index;
     do {
-        if (*s != transparent) { *d = *s; }
+        if (src->palette ? src->palette[*s].a != 0 : *s != transparent) { *d = *s; }
         d++; s += src_step;
     } while (--cnt);
 }
