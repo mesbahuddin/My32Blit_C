@@ -153,6 +153,13 @@ high-water mark was 510,792 bytes, leaving 16,568 bytes of capacity from the
 Runtime log and framebuffer snapshot: `.audit-20261014/device-p1/prince-music-confirmed.*`.
 Individual story tracks and later-room/long-session usage remain unverified.
 
+A subsequent physical RIGHT-release test exposed a separate input hysteresis
+latch: the firmware used combined physical/synthetic D-pad state to select the
+stick release threshold. A targeted fix now tracks stick-generated directions
+independently. Fresh builds and three new ARM input regressions passed; the
+firmware was flashed with successful verification. Details and remaining
+calibration issues are recorded in [10_input_latch_fix.md](10_input_latch_fix.md).
+
 Rebuild applications against linker version 5 to adopt the safe custom-memory ranges. Legacy binaries with custom sections extending into firmware/retained areas cannot be certified by these host checks. API major-version negotiation is unchanged; comprehensive compatibility negotiation is P4 work.
 
 Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`, overlapping resident firmware D2. The corrected package uses the app-owned interval, but its reduced pool still requires actual game working-set checks. Older copies remain incompatible. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.

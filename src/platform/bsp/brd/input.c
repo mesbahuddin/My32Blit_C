@@ -4,6 +4,7 @@
 #include "core/adc.h"
 #include "bsp_config.h"
 #include "engine/input.h"
+#include "engine/joystick_dpad.h"
 #include "engine/save.h"
 #include <math.h>
 #include <string.h>
@@ -37,10 +38,12 @@ static joystick_calib_t calib = {
 };
 
 static bool calib_loaded = false;
+static uint32_t joystick_dpad_state = 0;
 static float smoothed_x = 32768.0f;
 static float smoothed_y = 32768.0f;
 
 void bsp_input_init(void) {
+    joystick_dpad_state = 0;
     // GPIOs are already initialized in bsp_init -> init_gpio
     // ADC is initialized separately in bsp_adc_init
     calib_loaded = false;
@@ -131,15 +134,10 @@ void bsp_input_update(void) {
 
     // 3. Bi-directional Emulation: Simulate DPAD from Joystick with Hysteresis
     if (!blit_input_joystick_dpad_decoupled) {
-        bool was_right = (blit_input.buttons.state & BLIT_BUTTON_DPAD_RIGHT) != 0;
-        bool was_left  = (blit_input.buttons.state & BLIT_BUTTON_DPAD_LEFT) != 0;
-        bool was_down  = (blit_input.buttons.state & BLIT_BUTTON_DPAD_DOWN) != 0;
-        bool was_up    = (blit_input.buttons.state & BLIT_BUTTON_DPAD_UP) != 0;
-
-        if (blit_joystick.x > (was_right ? 0.35f : 0.45f)) current_state |= BLIT_BUTTON_DPAD_RIGHT;
-        if (blit_joystick.x < (was_left ? -0.35f : -0.45f)) current_state |= BLIT_BUTTON_DPAD_LEFT;
-        if (blit_joystick.y > (was_down ? 0.35f : 0.45f))  current_state |= BLIT_BUTTON_DPAD_DOWN;
-        if (blit_joystick.y < (was_up ? -0.35f : -0.45f))    current_state |= BLIT_BUTTON_DPAD_UP;
+        joystick_dpad_state = blit_joystick_dpad(blit_joystick.x, blit_joystick.y, joystick_dpad_state);
+        current_state |= joystick_dpad_state;
+    } else {
+        joystick_dpad_state = 0;
     }
 
 
