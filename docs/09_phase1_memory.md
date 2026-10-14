@@ -126,6 +126,25 @@ test passed for this supported exit path; same-boot lifecycle cleanup is not
 certified. USB CDC now enumerates as COM7 and boot logging was captured there;
 COM3 is the separate ST-LINK port.
 
+The user subsequently confirmed a working Prince title screen and first room.
+Retained post-exit allocator records show the corrected D2 base `0x3000C000`
+and peak used bytes 505,396 from the 527,360-byte pool: 21,964 bytes of capacity
+remaining at that observed peak. This measures the short smoke test only;
+later rooms and long-session working sets remain unverified. Intro music was
+missing because the deployed blob had no pre-rendered MIDI caches.
+
+Five intro/story music caches were converted from the provided reference
+archive and added without changing existing asset bytes. Blob size is
+5,094,773 bytes, within the 16 MiB asset partition. Firmware now reloads the
+watchdog after each Prince blob erase sector and 4 KiB copy, so this longer
+cache refresh can run outside the app-manager loop. This is a targeted cache
+follow-up; P3's complete validation is still pending. Fresh verification ran
+all 18 tests (14 passes, four expected P2 failures) and both negative linker
+checks. The firmware flashed with successful download verification; SHA256:
+`4AAA4510525BAB65B773A1D5C2F61CD2F27534B69F6954945C6DA306009DE54F`.
+Report: `.audit-20261014/music-firmware-verification/20261014T184902037726Z/verification.json`.
+Music resource/deployment details are in the Prince port's `docs/06_music_deployment.md`.
+
 Rebuild applications against linker version 5 to adopt the safe custom-memory ranges. Legacy binaries with custom sections extending into firmware/retained areas cannot be certified by these host checks. API major-version negotiation is unchanged; comprehensive compatibility negotiation is P4 work.
 
 Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`, overlapping resident firmware D2. The corrected package uses the app-owned interval, but its reduced pool still requires actual game working-set checks. Older copies remain incompatible. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.
@@ -138,5 +157,6 @@ Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`
 - [x] Diagnostic device launch and warm-reset relaunch pass all startup/heap checks.
 - [ ] Complete metadata/display/ADC integrity checks and same-boot lifecycle validation.
 - [x] Adapt Prince's D2 zone and measure the corrected pool through ARM execution.
-- [ ] Measure Prince's game working set on hardware.
-- [ ] Device smoke checks for representative game ports.
+- [x] Record Prince's title/first-room smoke test and retained pool high-water mark.
+- [ ] Measure later-room/long-session Prince working sets.
+- [ ] Doom device smoke check and music listening confirmation.

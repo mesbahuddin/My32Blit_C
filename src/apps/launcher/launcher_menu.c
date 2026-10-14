@@ -11,6 +11,7 @@
 #include "logger/logger.h"
 #include "core/quadspi.h"
 #include "brd/display.h"   /* bsp_display_flip (P5 b46: pre-install Loading) */
+#include "bsp.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -203,6 +204,7 @@ static void check_and_flash_pop_blob(void) {
         LOG_INFO("LAUNCHER", "Erasing sectors...");
         for (uint32_t offset = 0; offset < blob_size; offset += 64 * 1024) {
             qspi_sector_erase(POP_BLOB_FLASH_OFFSET + offset);
+            bsp_watchdog_kick();
         }
 
         LOG_INFO("LAUNCHER", "Copying blob chunks to QSPI...");
@@ -217,6 +219,7 @@ static void check_and_flash_pop_blob(void) {
                 f_read(&file, copy_buf, to_read, &read_bytes);
                 qspi_write_buffer(POP_BLOB_FLASH_OFFSET + bytes_written, copy_buf, to_read);
                 bytes_written += to_read;
+                bsp_watchdog_kick();
             }
             free(copy_buf);
             LOG_INFO("LAUNCHER", "Blob flashing complete!");
