@@ -1,6 +1,6 @@
 # Phase 1: RAM ownership and startup
 
-12 October 2026. Implementation and CPU/build validation complete. Hardware acceptance and Prince allocator compatibility remain pending; the release gate is not complete.
+Updated 14 October 2026. Implementation and CPU/build validation complete. Firmware boot/display/controls are verified on hardware. Standalone launch/relaunch and game working-set validation remain pending; the release gate is not complete.
 
 ## Corrected ownership
 
@@ -79,11 +79,40 @@ or logging functionality. No device USB CDC port was enumerated. The user
 confirmed that the launcher is visible on the physical screen and responds to
 directional controls. Game launch/relaunch, metadata assets, save/load,
 and ADC integrity remain unverified. Neither installed game was launched;
-the known Prince allocator conflict remains a release blocker.
+the original Prince allocator conflict had not yet been corrected at that check.
+
+### Compatibility follow-up, 14 October 2026
+
+Prince's previously unversioned source was saved as baseline `f75ec18`, then
+updated on its own `codex/32blit-hardening` branch in commit `d22ab78`. Its D2
+zone now uses the remaining linker-owned app slice after `_eram_d2_bss`;
+its `_sbrk` uses the SDK bounds helper. Real ARM allocator initialization and
+four stress rounds preserved guarded firmware/display SRAM. The measured
+initial pool is 527,360 bytes (527,220 free), 47,104 bytes smaller than the
+unsafe original. This is a CPU allocator measurement, not the game's device
+working set. Full results: adjacent port `docs/05_p1_memory_compatibility.md`.
+
+Boilerplate commit `fb807fd` adds an opt-in `p1_memory` diagnostic target.
+It checks all six ordinary/custom startup values and heap boundaries, dirties
+the values, and displays input telemetry. The actual linked diagnostic passed
+two emulated launches at offsets zero and 64 KiB; constructors and peripheral
+calls were not modeled. These ELF checks do not certify package relocations.
+Fresh full workspace verification also passed all 14 applicable checks with
+the same four expected P2 failures and both negative linker fixtures.
+Report: `.audit-20261014/p1-continuation-verification/20261014T172143047660Z/verification.json`.
+
+After the handheld's own USB data cable was connected, Windows enumerated
+the `STM 32Blit SD` volume at K: in MSC mode (VID `0483`, PID `572A`). The
+previously missing host USB connection was resolved without a firmware change.
+The old `/games/pop.blit` was backed up to `device-p1/pop-before.blit` under the
+audit folder, then replaced with the rebuilt package. The diagnostic was copied
+to `/games/p1_memory.blit`. Both copies were verified by SHA256; paths, sizes
+and hashes are in `.audit-20261014/device-p1/deployment.json`. Safe ejection was
+requested before the device launch checks. Game assets and saves were retained.
 
 Rebuild applications against linker version 5 to adopt the safe custom-memory ranges. Legacy binaries with custom sections extending into firmware/retained areas cannot be certified by these host checks. API major-version negotiation is unchanged; comprehensive compatibility negotiation is P4 work.
 
-Prince's current `src/z_zone.c` manually starts its extra zone at `0x30000800`, bypassing the linker and overlapping resident firmware D2. It must use a verified app-owned interval and its working set must be measured again before running with this firmware. That port's source is outside the three hardening branches and was not edited. Compilation cannot catch this hard-coded allocator violation. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.
+Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`, overlapping resident firmware D2. The corrected package uses the app-owned interval, but its reduced pool still requires actual game working-set checks. Older copies remain incompatible. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.
 
 - [x] Correct heap bounds and explicit RAM partitions.
 - [x] Bound installer/cache allocations to fit the verified heap.
@@ -91,5 +120,6 @@ Prince's current `src/z_zone.c` manually starts its extra zone at `0x30000800`, 
 - [x] Compile firmware, boilerplate, Doom, and Prince.
 - [x] Execute CPU boundary/startup checks and negative linker checks.
 - [ ] Device launch/relaunch and metadata/display/ADC integrity checks.
-- [ ] Adapt and measure Prince's manual D2 zone before device use.
+- [x] Adapt Prince's D2 zone and measure the corrected pool through ARM execution.
+- [ ] Measure Prince's game working set on hardware.
 - [ ] Device smoke checks for representative game ports.

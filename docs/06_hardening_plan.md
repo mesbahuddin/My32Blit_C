@@ -4,6 +4,13 @@ Prepared: 12 October 2026. Status: Phase 0 complete. P1 implementation and host 
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
+P1 device-test continuation on 14 October required a targeted Prince allocator
+compatibility fix. Its folder had no Git repository: baseline `f75ec18` was
+saved before editing, with fixes on its own `codex/32blit-hardening` branch
+(`d22ab78`). The port remains a compatibility consumer; its full game working
+set still needs hardware validation. An opt-in standalone P1 diagnostic was
+added to the boilerplate (`fb807fd`) for launch/relaunch and input checks.
+
 ## Branches and saved baseline
 
 These are three independent Git repositories. Each now has an active branch named `codex/32blit-hardening`, created from its former `main` HEAD with existing local work preserved.
