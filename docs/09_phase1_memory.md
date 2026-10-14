@@ -145,6 +145,14 @@ checks. The firmware flashed with successful download verification; SHA256:
 Report: `.audit-20261014/music-firmware-verification/20261014T184902037726Z/verification.json`.
 Music resource/deployment details are in the Prince port's `docs/06_music_deployment.md`.
 
+The user confirmed audible intro music and a running game after the deployment.
+Live SWD inspection showed `_current_app` at the QSPI proxy `0x20005184`, the
+corrected D2 zone at `0x3000C000`, and zero CFSR/HFSR. The new observed pool
+high-water mark was 510,792 bytes, leaving 16,568 bytes of capacity from the
+527,360-byte pool. This is a short test measurement, not a worst-case guarantee.
+Runtime log and framebuffer snapshot: `.audit-20261014/device-p1/prince-music-confirmed.*`.
+Individual story tracks and later-room/long-session usage remain unverified.
+
 Rebuild applications against linker version 5 to adopt the safe custom-memory ranges. Legacy binaries with custom sections extending into firmware/retained areas cannot be certified by these host checks. API major-version negotiation is unchanged; comprehensive compatibility negotiation is P4 work.
 
 Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`, overlapping resident firmware D2. The corrected package uses the app-owned interval, but its reduced pool still requires actual game working-set checks. Older copies remain incompatible. Doom's D3/framebuffer zones also need device smoke checks, although those addresses were preserved.
@@ -159,4 +167,5 @@ Prince's original `src/z_zone.c` manually started its extra zone at `0x30000800`
 - [x] Adapt Prince's D2 zone and measure the corrected pool through ARM execution.
 - [x] Record Prince's title/first-room smoke test and retained pool high-water mark.
 - [ ] Measure later-room/long-session Prince working sets.
-- [ ] Doom device smoke check and music listening confirmation.
+- [x] Prince intro music listening confirmation with a live game memory/fault check.
+- [ ] Doom device smoke check.
