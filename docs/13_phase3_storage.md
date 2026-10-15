@@ -95,3 +95,19 @@ install the diagnostic; first and repeat Doom/Prince launches with verified cach
 records; changes beyond an unchanged header; controlled I/O/interruption recovery.
 Physical SD removal/power-loss behavior must not be inferred from simulated
 failures. Keep those tests visibly pending until measured.
+
+## Device deployment and initial rejection check
+
+P3 standard firmware was flashed with successful verification, SHA-256
+`6751EB5732E87FB04D1039BED0E52C0AD65CF5F7172545808F7897259FD4994A`.
+Before deployment, all SD `/games` files and `/settings` were backed up in
+workspace `.audit-20261015/device-p3/`, with SHA-256 manifests. The saved joystick
+calibration was preserved. The rebuilt `p1_memory.blit` and intentional
+`p3_bad_crc.blit` fixture were copied with matching hashes (`deployment.json`).
+
+CDC confirmed the board calibration loaded, followed by selecting the bad
+package and reporting an image checksum mismatch/installation failure. SWD then
+showed the launcher still active and CFSR/HFSR zero. Evidence:
+`corrupt-package-serial.log` and `launcher-state.log` in that audit directory.
+User confirmation of the visible rejection screen and the remaining device
+checks are pending. This observation is not a power-loss recovery test.
