@@ -8,11 +8,12 @@
 #include "app_launcher.h"
 #include "flash_installer.h"
 #include "flash_storage.h"
+#include "flash_status.h"
 #include "usb_manager.h"
 #include "input.h"
 #include "logger/logger.h"
 #include "core/quadspi.h"
-#include "brd/display.h"   /* bsp_display_flip (P5 b46: pre-install Loading) */
+#include "brd/display.h"
 #include "bsp.h"
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +22,73 @@
 #define TAG "LAUNCHER"
 
 static int selected_game = 0;
+static bool installing, install_error;
+static char install_name[48];
+static flash_status_t install_failure;
+static uint32_t progress_draw_time;
+static flash_stage_t progress_draw_stage;
+static flash_operation_t progress_draw_operation;
+static bool progress_draw_valid;
+
+/* Runs synchronously from the foreground storage loops. Only resident code,
+ * font data and framebuffer operations are used while QSPI is indirect. */
+void flash_status_changed(const flash_status_t *status) {
+    if (!installing || status->error) return;
+    uint32_t now = HAL_GetTick();
+    if (progress_draw_valid && progress_draw_stage == status->stage &&
+        progress_draw_operation == status->operation && now - progress_draw_time < 100u &&
+        (!status->total || status->completed < status->total)) return;
+    progress_draw_valid = true;
+    progress_draw_time = now;
+    progress_draw_stage = status->stage;
+    progress_draw_operation = status->operation;
+    blit_fb.pen = (blit_pen_t){20, 20, 25, 255};
+    blit_surface_clear(&blit_fb);
+    blit_fb.pen = (blit_pen_t){255, 255, 255, 255};
+    blit_surface_text(&blit_fb, status->operation == FLASH_OP_PACKAGE ? "INSTALLING GAME" : "PREPARING GAME DATA",
+        &blit_minimal_font, blit_point_init(160, 35), true, BLIT_ALIGN_CENTER_H);
+    blit_surface_text(&blit_fb, install_name, &blit_minimal_font, blit_point_init(160, 60), true, BLIT_ALIGN_CENTER_H);
+    blit_surface_text(&blit_fb, flash_stage_name(status->stage), &blit_minimal_font,
+        blit_point_init(160, 95), true, BLIT_ALIGN_CENTER_H);
+    uint32_t percent = status->total ? (uint32_t)((uint64_t)status->completed * 100u / status->total) : 0;
+    char detail[64];
+    if (status->total) snprintf(detail, sizeof(detail), "%lu%%  %lu / %lu", (unsigned long)percent,
+        (unsigned long)status->completed, (unsigned long)status->total);
+    else snprintf(detail, sizeof(detail), "PLEASE WAIT");
+    blit_surface_text(&blit_fb, detail, &blit_minimal_font, blit_point_init(160, 120), true, BLIT_ALIGN_CENTER_H);
+    blit_fb.pen = (blit_pen_t){45, 55, 65, 255};
+    blit_surface_fill_rect(&blit_fb, blit_rect_init(20, 145, 280, 14));
+    blit_fb.pen = (blit_pen_t){0, 180, 220, 255};
+    blit_surface_fill_rect(&blit_fb, blit_rect_init(20, 145, percent * 280u / 100u, 14));
+    blit_fb.pen = (blit_pen_t){180, 185, 195, 255};
+    blit_surface_text(&blit_fb, "KEEP SD INSERTED / POWER ON", &blit_minimal_font,
+        blit_point_init(160, 190), true, BLIT_ALIGN_CENTER_H);
+    bsp_watchdog_kick();
+    bsp_display_flip();
+}
+
+static void installation_failed(void) {
+    install_failure = *flash_status_get();
+    installing = false;
+    install_error = true;
+    bsp_usb_set_msc_switch_enabled(true);
+}
+
+static void render_install_error(void) {
+    blit_fb.pen = (blit_pen_t){255, 100, 90, 255};
+    blit_surface_text(&blit_fb, "INSTALL FAILED", &blit_minimal_font,
+        blit_point_init(160, 25), true, BLIT_ALIGN_CENTER_H);
+    blit_fb.pen = (blit_pen_t){255, 255, 255, 255};
+    const char *lines[] = {install_name,
+        install_failure.operation == FLASH_OP_PACKAGE ? "GAME PACKAGE" : "GAME DATA",
+        flash_stage_name(install_failure.stage), flash_error_name(install_failure.error),
+        flash_error_hint(install_failure.error),
+        install_failure.flash_touched ? "FLASH MAY BE PARTIAL: RETRY INSTALL" : "NO FLASH ERASE STARTED",
+        "B: BACK TO LAUNCHER"};
+    for (unsigned i = 0; i < sizeof(lines) / sizeof(*lines); ++i)
+        blit_surface_text(&blit_fb, lines[i], &blit_minimal_font,
+            blit_point_init(160, 55 + i * 23), true, BLIT_ALIGN_CENTER_H);
+}
 
 // Lazy Metadata for the selected game
 static blit_metadata_t active_meta;
@@ -45,6 +113,7 @@ static void reload_active_game(void) {
 static void launcher_init(void) {
     LOG_INFO(TAG, "Enhanced Launcher Initialized.");
     selected_game = 0;
+    installing = install_error = false;
     delete_confirm = false;
 
     // Re-enable MENU->MSC switch now that we're back in the launcher
@@ -69,19 +138,26 @@ static bool selected_game_is(const char *name) {
 }
 
 static bool prepare_assets(const char *const *paths, unsigned count, uint32_t offset) {
+    flash_status_start(FLASH_OP_ASSET);
     FIL file;
     for (unsigned i = 0; i < count; ++i) {
         FRESULT result = f_open(&file, paths[i], FA_READ);
         if (result == FR_NO_FILE || result == FR_NO_PATH) continue;
-        if (result != FR_OK) return false;
-        if (f_close(&file) != FR_OK) return false;
+        if (result != FR_OK) { flash_status_fail(FLASH_ERROR_OPEN); flash_status_finish(false); return false; }
+        if (f_close(&file) != FR_OK) { flash_status_fail(FLASH_ERROR_CLOSE); flash_status_finish(false); return false; }
         return flash_cache_file(paths[i], offset);
     }
+    flash_status_fail(FLASH_ERROR_ASSET_MISSING);
+    flash_status_finish(false);
     return false;
 }
 
 static void launcher_update(uint32_t time) {
     (void)time;
+    if (install_error) {
+        if (blit_buttons_pressed(BLIT_BUTTON_B)) install_error = false;
+        return;
+    }
     
     // Handle delete confirmation dialog
     if (delete_confirm) {
@@ -144,21 +220,14 @@ static void launcher_update(uint32_t time) {
             snprintf(path, sizeof(path), "%s/%s", current_directory, game_list[selected_game].filename);
             LOG_INFO(TAG, "Launching: %s", path);
 
-            /* P5 (b46): show "Loading. . . ." BEFORE the blocking install —
-             * the QSPI erase+write takes ~1.5 s with no render happening
-             * (HW: "long interval until the Loading screen appeared" after
-             * selecting the game). Drawn + flipped here so it stays on
-             * screen for the whole install. */
-            blit_fb.pen = (blit_pen_t){20, 20, 25, 255};
-            blit_surface_clear(&blit_fb);
-            blit_fb.pen = (blit_pen_t){255, 255, 255, 255};
-            blit_surface_text(&blit_fb, "Loading. . . .", &blit_minimal_font,
-                              blit_point_init(160, 110), true, BLIT_ALIGN_CENTER_H);
-            bsp_display_flip();
+            snprintf(install_name, sizeof(install_name), "%.40s", game_list[selected_game].filename);
+            installing = true;
+            progress_draw_valid = false;
+            bsp_usb_set_msc_switch_enabled(false);
 
             /* Reject a bad package before touching either its code or assets. */
             if (!flash_validate_from_sd(path, 0)) {
-                blit_app_manager_show_error_overlay("PACKAGE VERIFY FAILED", 3000);
+                installation_failed();
                 return;
             }
             bool assets_ok = true;
@@ -171,15 +240,17 @@ static void launcher_update(uint32_t time) {
                 assets_ok = prepare_assets(paths, 3, BLIT_POP_ASSET_OFFSET);
             }
             if (!assets_ok) {
-                blit_app_manager_show_error_overlay("ASSET CACHE FAILED", 3000);
+                installation_failed();
                 return;
             }
 
             if (flash_install_from_sd(path, 0)) {
+                installing = false;
+                bsp_usb_set_msc_switch_enabled(true);
                 blit_app_set_source_path(path);
                 blit_app_launch_from_flash(0);
             } else {
-                blit_app_manager_show_error_overlay("PACKAGE VERIFY/INSTALL FAILED", 3000);
+                installation_failed();
             }
         }
     }
@@ -199,6 +270,7 @@ static void launcher_render(uint32_t time) {
     // Clear screen (Deep Charcoal Background)
     blit_fb.pen = (blit_pen_t){20, 20, 25, 255};
     blit_surface_clear(&blit_fb);
+    if (install_error) { render_install_error(); return; }
 
     // Header (Sleek Blue Bar)
     blit_fb.pen = (blit_pen_t){0, 100, 200, 255};

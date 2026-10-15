@@ -2,6 +2,7 @@
 #include "core/quadspi.h"
 #include "flash_installer.h"
 #include "flash_storage.h"
+#include "flash_status.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,6 +10,21 @@ uint8_t installer_input[131072], installer_output[131072], installer_buffer[4096
 uint32_t installer_size, installer_target, installer_peak_request;
 uint32_t installer_erase_count, installer_write_count, installer_read_count, installer_watchdog_count;
 uint32_t installer_fail_alloc, installer_fail_read, installer_fail_copy, installer_fail_erase, installer_fail_write;
+uint32_t installer_trace_count, installer_trace[512][6];
+void flash_status_changed(const flash_status_t *s) {
+    if (installer_trace_count >= 512) return;
+    uint32_t *entry = installer_trace[installer_trace_count++];
+    entry[0] = s->operation; entry[1] = s->stage; entry[2] = s->error;
+    entry[3] = s->completed; entry[4] = s->total; entry[5] = s->flash_touched;
+}
+uint32_t installer_test_status(unsigned field) {
+    const flash_status_t *s = flash_status_get();
+    switch (field) {
+        case 0: return s->operation; case 1: return s->stage; case 2: return s->error;
+        case 3: return s->completed; case 4: return s->total; case 5: return s->flash_touched;
+        default: return 0;
+    }
+}
 
 void *malloc(size_t count) {
     if (count > installer_peak_request) installer_peak_request = count;

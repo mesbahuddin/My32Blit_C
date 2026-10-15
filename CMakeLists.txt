@@ -158,6 +158,7 @@ set(ENGINE_SOURCES
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/core/input.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/services/file.c
     ${PROJECT_SOURCE_DIR}/src/apps/launcher/flash_installer.c
+    ${PROJECT_SOURCE_DIR}/src/apps/launcher/flash_status.c
     ${PROJECT_SOURCE_DIR}/src/apps/launcher/flash_cache.c
     ${PROJECT_SOURCE_DIR}/src/apps/launcher/flash_safety.c
     ${PROJECT_SOURCE_DIR}/src/apps/launcher/app_launcher.c
