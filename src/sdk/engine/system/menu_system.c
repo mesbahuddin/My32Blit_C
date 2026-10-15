@@ -4,6 +4,7 @@
 #include "power.h"
 #include "audio/audio.h"
 #include "brd/backlight.h"
+#include "brd/input.h"
 #include "brd/bq24295.h"
 #include "brd/display.h"
 #include "graphics/primitive.h"
@@ -26,7 +27,6 @@
 #define COL_TEXT    220,220,240,255
 #define COL_DIM     130,130,150,255
 #define COL_ACCENT  255,220,80,255
-#define ITEM_H   22
 #define BAR_W    75
 #define BAR_H    14
 #define PAD_X    12
@@ -59,13 +59,14 @@ static inline blit_pen_t get_menu_pen(const blit_surface_t *fb, int index) {
     }
 }
 
-enum { PG_MAIN, PG_BATTERY, PG_ABOUT };
+enum { PG_MAIN, PG_BATTERY, PG_ABOUT, PG_STICK_CENTER };
 static int page = PG_MAIN;
 static bool menu_active = false;
 static int selected = 0;
 static int volume_val = 100;
 static int brightness_val = 255;
 static uint32_t repeat_timer = 0;
+static const char *center_status = "Release stick; A:Save";
 
 // --- Helpers ---
 static const char *charge_str(void) {
@@ -225,10 +226,16 @@ void blit_menu_system_update(void) {
         if(page != PG_MAIN) { page = PG_MAIN; selected = 0; return; }
         blit_menu_system_toggle(); return;
     }
+    if(page == PG_STICK_CENTER) {
+        if(blit_buttons_released(BLIT_BUTTON_A)) {
+            center_status = bsp_input_capture_center() ? "Saved. B:Back" : "Save failed. A:Retry";
+        }
+        return;
+    }
     if(page != PG_MAIN) return; // info pages don't update
 
-    if(blit_buttons_pressed(BLIT_BUTTON_DPAD_UP)) { if(selected > 0) selected--; else selected = 7; }
-    if(blit_buttons_pressed(BLIT_BUTTON_DPAD_DOWN)) { if(selected < 7) selected++; else selected = 0; }
+    if(blit_buttons_pressed(BLIT_BUTTON_DPAD_UP)) { if(selected > 0) selected--; else selected = 8; }
+    if(blit_buttons_pressed(BLIT_BUTTON_DPAD_DOWN)) { if(selected < 8) selected++; else selected = 0; }
 
     bool repeat = false;
     if(selected < 2) {
@@ -247,9 +254,16 @@ void blit_menu_system_update(void) {
         bsp_backlight_set((uint8_t)brightness_val); blit_backlight = (float)brightness_val / 255.0f;
     }
     if(selected == 2 && (blit_buttons_released(BLIT_BUTTON_A) || blit_buttons_pressed(BLIT_BUTTON_DPAD_LEFT) || blit_buttons_pressed(BLIT_BUTTON_DPAD_RIGHT))) {
-        extern void bsp_input_save_calibration(void);
         blit_input_joystick_dpad_decoupled = !blit_input_joystick_dpad_decoupled;
-        bsp_input_save_calibration();
+        if (!bsp_input_save_calibration()) {
+            blit_input_joystick_dpad_decoupled = !blit_input_joystick_dpad_decoupled;
+            LOG_ERROR("MENU", "Could not save input setting");
+        }
+    }
+    if(selected == 8 && blit_buttons_released(BLIT_BUTTON_A)) {
+        page = PG_STICK_CENTER;
+        center_status = "Release stick; A:Save";
+        return;
     }
     if(selected == 4 && blit_buttons_released(BLIT_BUTTON_A)) { page = PG_BATTERY; return; }
     if(selected == 5 && blit_buttons_released(BLIT_BUTTON_A)) { page = PG_ABOUT; return; }
@@ -276,6 +290,17 @@ void blit_menu_system_render(blit_surface_t *fb) {
     blit_pen_t bg = get_menu_pen(fb, 1); fb->pen = bg; blit_surface_fill_rect(fb, blit_rect_init(0, 0, w, h));
     blit_pen_t hdr = get_menu_pen(fb, 5); fb->pen = hdr; blit_surface_fill_rect(fb, blit_rect_init(0, 0, w, hh));
     blit_pen_t txt = get_menu_pen(fb, 2); fb->pen = txt; blit_pen_t dim = get_menu_pen(fb, 6);
+
+    if(page == PG_STICK_CENTER) {
+        fb->pen = txt;
+        blit_surface_text(fb, "Stick Center", &blit_minimal_font, blit_point_init(pad_x, head_y), true, BLIT_ALIGN_LEFT);
+        blit_surface_text(fb, center_status, &blit_minimal_font, blit_point_init(pad_x, sub_y), true, BLIT_ALIGN_LEFT);
+        char axes[48];
+        snprintf(axes, sizeof(axes), "X:%d%%  Y:%d%%", (int)(blit_joystick.x * 100), (int)(blit_joystick.y * 100));
+        blit_surface_text(fb, axes, &blit_minimal_font, blit_point_init(pad_x, sub_y + line_h * 2), true, BLIT_ALIGN_LEFT);
+        blit_surface_text(fb, "B:Back", &blit_minimal_font, blit_point_init(pad_x, h - 10), true, BLIT_ALIGN_LEFT);
+        return;
+    }
 
     // --- SUBPAGE: Battery Info ---
     if(page == PG_BATTERY) {
@@ -318,16 +343,16 @@ void blit_menu_system_render(blit_surface_t *fb) {
     snprintf(bat_buf, sizeof(bat_buf), "%d%% %dmV", bsp_battery_get_percentage(), mv);
     fb->pen = txt; blit_surface_text(fb, bat_buf, &blit_minimal_font, blit_point_init(w - pad_x, head_y), true, BLIT_ALIGN_RIGHT);
 
-    const char *labels[8] = {"Volume", "Brightness", "Joy/DPAD Link", "Screenshot", "Battery Info", "About", "Power Off", "Exit to Launcher"};
-    int item_h = SCALE_Y(ITEM_H);
+    const char *labels[9] = {"Volume", "Brightness", "Joy/DPAD Link", "Screenshot", "Battery Info", "About", "Power Off", "Exit to Launcher", "Stick Center"};
+    int item_h = SCALE_Y(18);
     int item_spacing = item_h + SCALE_Y(2);
-    int y = SCALE_Y(38);
+    int y = SCALE_Y(32);
     int text_y_offset = SCALE_Y(4);
     int bar_y_offset = SCALE_Y(4);
     int bar_h = SCALE_Y(10);
     int bar_gap = SCALE_X(28);
 
-    for(int i = 0; i < 8; i++) {
+    for(int i = 0; i < 9; i++) {
         if(i == selected) { blit_pen_t sel = get_menu_pen(fb, 5); fb->pen = sel; blit_surface_fill_rect(fb, blit_rect_init(pad_x, y, w - pad_x * 2, item_h)); fb->pen = txt; }
         else { fb->pen = dim; }
         blit_surface_text(fb, labels[i], &blit_minimal_font, blit_point_init(pad_x + 4, y + text_y_offset), true, BLIT_ALIGN_LEFT);

@@ -158,6 +158,7 @@ init_stage1(void)
 
     /* Initialize SD Card and Filesystem */
     bsp_sd_card_init();
+    bsp_input_load_calibration();
 
     /* Initialize Audio Subsystem */
     bsp_audio_init();

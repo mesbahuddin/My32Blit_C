@@ -42,3 +42,7 @@ byte count and compares it with 24, so it cannot accept a saved record. Calibrat
 saves also depend on the current app's identity, rather than a board-owned
 settings path. Persistent calibration needs a dedicated follow-up; no existing
 game saves or calibration records were changed by this fix.
+
+The separate analog-calibration follow-up is implemented in
+[12_board_joystick_calibration.md](12_board_joystick_calibration.md), after Doom's
+P2 smoke check exposed turning from the uncorrected analog center.
