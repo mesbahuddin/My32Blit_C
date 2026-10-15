@@ -118,7 +118,12 @@ toggle, exit and second-launch checks. Follow-up SWD showed the app active at
 offset zero, about 58 FPS and zero CFSR/HFSR
 (`playground-relaunch-state.log`). Exit/relaunch uses the firmware's reset-based
 lifecycle. This smoke check does not resolve the captured vector-tab text overlap.
-Rebuilt Doom/Prince gameplay checks remain pending.
+Rebuilt Doom installed successfully with 2500 streamed relocations and entered
+gameplay. Its smoke check exposed analog-center drift, fixed in the firmware
+as described in [12_board_joystick_calibration.md](12_board_joystick_calibration.md).
+The user confirmed joystick/D-pad movement and release work after calibration;
+live SWD showed neutral input and zero CFSR/HFSR. Doom sound confirmation and
+rebuilt Prince gameplay checks remain pending.
 
 The Tools `blit.py inspect`/`validate` commands inspect lengths, pointers,
 relocations, metadata, sprite streams, checksum and a requested install offset

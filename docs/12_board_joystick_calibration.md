@@ -64,5 +64,9 @@ with center X=40291, Y=34748 and CRC `0x7BBE34B0`, both published analog axes
 zero with all buttons released, and zero CFSR/HFSR. The captured page also shows
 X:0%, Y:0%. Evidence: `device-p2/stick-center-initial-state.log` and
 `stick-center-ui.png` under `.audit-20261015/`.
-Doom control/release acceptance and persistence across a reset remain pending.
-P2 consumer gameplay acceptance remains open.
+The user confirmed Doom's unwanted movement was fixed after testing joystick
+and physical D-pad movement/release. Follow-up SWD showed all released buttons
+and both axes zero, Doom's joystick commands zero, active gameplay counters,
+the saved calibration still applied, and zero CFSR/HFSR. Evidence:
+`.audit-20261015/device-p2/doom-calibration-confirmed.log`.
+Persistence across a reset and rebuilt Prince gameplay acceptance remain pending.
