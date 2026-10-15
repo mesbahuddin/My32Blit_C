@@ -1,7 +1,7 @@
 # P3 installation and asset-cache integrity
 
-15 October 2026. Implementation, strict host/ARM checks and device acceptance
-pass; final SD fixture cleanup is pending. This phase preserves the existing QSPI regions:
+15 October 2026. Implementation, strict host/ARM checks, device acceptance and
+final SD cleanup are complete. This phase preserves the existing QSPI regions:
 
 | Region | Offset | Capacity |
 |---|---:|---:|
@@ -90,7 +90,7 @@ The memory diagnostic was rebuilt with a current image checksum. Host validation
 accepts it and rejects a deliberately corrupted playground package
 (`.audit-20261015/p3-consumers/p3_bad_crc.blit`).
 
-Pending hardware checks: reject that package without leaving the launcher;
+The planned hardware gate was: reject that package without leaving the launcher;
 install the diagnostic; first and repeat Doom/Prince launches with verified cache
 records; changes beyond an unchanged header; controlled I/O/interruption recovery.
 Physical SD removal/power-loss behavior must not be inferred from simulated
@@ -115,7 +115,7 @@ count 1015, active app header at `0x90000000`, and zero CFSR/HFSR. Evidence:
 `diagnostic-pass-state.log`. The earlier reported failure was not reproduced;
 the captured attempts at that point still selected the intentional corrupt
 fixture, and selecting the diagnostic produced PASS.
-The cache refresh/repeat-launch and recovery device checks remain pending.
+Cache/recovery checks continued as recorded below.
 These observations are not a power-loss recovery test.
 
 The first Doom launch refreshed and verified its 4196020-byte WAD at offset
@@ -124,16 +124,14 @@ The first Doom launch refreshed and verified its 4196020-byte WAD at offset
 source preflight. The user reported the game running; SWD showed active Doom
 callbacks, gameplay counters, neutral released input and zero CFSR/HFSR.
 Evidence: `doom-first-cache-serial.log` and `doom-first-gameplay-state.log`.
-Repeat-cache, explicit control/audio confirmation, Prince and recovery checks
-remain pending.
+The remaining checks continued below.
 
 The second Doom launch reported `Verified cache hit` for all 4196020 bytes;
 source/flash verification took about 2.6 seconds after package preflight, with
 no cache-refresh log. The user confirmed movement, firing and sound all work.
 SWD again showed active gameplay, neutral released input and zero CFSR/HFSR.
 Evidence: `doom-repeat-cache-serial.log` and `doom-repeat-gameplay-state.log`.
-Doom first/repeat launch acceptance is complete; Prince and recovery device
-checks remain pending.
+Doom first/repeat launch acceptance is complete; Prince/recovery results follow.
 
 Prince's first launch refreshed and verified its 5094773-byte blob at
 `0x01000000`, CRC32 `3AB7B279`, in about 15.8 seconds after source preflight.
@@ -178,3 +176,20 @@ before the physical action and a later capture was empty; physical rejection and
 recovery acceptance therefore relies on the user's confirmation. Evidence for
 the later state: `sd-recovery-current-state.log`. Physical power interruption
 during erase/program has not been tested.
+
+## Final cleanup and handoff
+
+The SD card was identified again by device serial before cleanup. Both 20-byte
+cache records have valid record CRCs and match the complete SD assets: Doom
+4196020 bytes / `162B696A`, Prince 5094773 bytes / `3AB7B279`. The Prince blob's
+SHA-256 remains `4B246E37E96D4D85F1361701607E106162CCEF4885DE9410FDF127E1364ABE3C`.
+The joystick calibration is byte-identical to its pre-P3 backup. Settings were
+backed up again, and `/settings/p3_20261015.tmp` is absent. The intentionally
+corrupt `/games/p3_bad_crc.blit` was hash-identified and removed; normal game
+packages and screenshots remain. Evidence:
+`.audit-20261015/device-p3/final-sd-verification.json` and `settings-after/`.
+
+The SD volume was safely ejected and the handheld reset into standard P3
+firmware. P3 core acceptance is complete; P4 API/save/output work is next.
+Physical power-cut testing and later-level/long-session game budgets remain
+explicit limitations, not results inferred from the controlled recovery checks.

@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0�P3 core acceptance passed. P3 has 52 strict host/ARM tests, both games tested on first/repeat cache launches, nine controlled hardware recovery checks, and user-confirmed physical SD removal/reinsert recovery. Final SD fixture cleanup is pending. P4�P5 remain open; broader visual and game-budget observations are tracked separately.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P3 core acceptance complete. P3 has 52 strict host/ARM tests, both games tested on first/repeat cache launches, nine controlled hardware recovery checks, physical SD removal/reinsert acceptance and final fixture cleanup. P4 and P5 remain open; broader visual and game-budget observations are tracked separately.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -31,7 +31,7 @@ A firmware/SDK/tools/template combination that builds reproducibly, rejects inva
 
 Do correctness work first. Optional product features enter only after the relevant validation gates pass. This plan authorizes planning; it does not indicate that any proposed feature has already been implemented.
 
-## P0 — Baseline and repeatable verification
+## P0 â€” Baseline and repeatable verification
 
 Status: complete. Fresh builds and all 14 checks run, with 10 passing and four expected failures. Strict tools-only mode correctly exits 1. Fresh exports of the three committed repositories reproduce both builds and all checks using the verified Python environment. See [Phase 0 results](08_phase0_results.md).
 
@@ -45,7 +45,7 @@ Gate: a clean checkout with documented prerequisites reproduces the baseline bui
 
 Workflow: [Phase 0 verification](../../My32Blit_C_Tools/docs/verification.md). Run `verify_workspace.py` using the pinned environment. Reports preserve memory/sprite evidence; runtime allocator/loader tests and all 12 defect closures are later-phase work. P0 also captured PK decompression returning padding bits as extra pixels, to be fixed in P2.
 
-## P1 — RAM ownership and startup correctness
+## P1 â€” RAM ownership and startup correctness
 
 Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 39 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
 
@@ -60,7 +60,7 @@ Repositories: SDK and Boilerplate. Audit items: 1, 2, 8.
 
 Gate: meaningful boundary tests for allocation, custom-section initialization, and memory ownership pass. Fresh maps satisfy all assertions. Device launch/relaunch tests show deterministic template state and intact metadata/display/ADC buffers.
 
-## P2 — Asset and packaging contracts
+## P2 â€” Asset and packaging contracts
 
 Repositories: Tools and SDK. Audit items: 3, 10, 12; incremental asset work from item 11.
 
@@ -74,9 +74,9 @@ Repositories: Tools and SDK. Audit items: 3, 10, 12; incremental asset work from
 
 Gate: tools-to-loader round trips match the original pixels; malformed fixtures fail safely; packaged apps validate at offset zero and at two nonzero offsets. Device validation is required for actual execution at nonzero offsets.
 
-## P3 — Installer and QSPI cache integrity
+## P3 â€” Installer and QSPI cache integrity
 
-Status: implementation, all 52 strict tests and core device acceptance passed; final SD fixture cleanup is pending. See [P3 storage integrity](13_phase3_storage.md).
+Status: implementation, all 52 strict tests, core device acceptance and final SD cleanup complete. See [P3 storage integrity](13_phase3_storage.md).
 
 Repository: SDK; Tools supplies validation/checksum fixtures. Audit items: 4, 5.
 
@@ -90,7 +90,7 @@ Repository: SDK; Tools supplies validation/checksum fixtures. Audit items: 4, 5.
 
 Gate: corrupt/truncated packages and invalid flash ranges are rejected without erasure; simulated I/O failures never produce a successful install/cache record; content changes with unchanged headers force recaching. Hardware tests cover first install, repeat install, changed assets, SD removal/read failure, and recovery after a partial write.
 
-## P4 — Standalone API, saves, and output behavior
+## P4 â€” Standalone API, saves, and output behavior
 
 Repositories: SDK and Boilerplate; Tools may supply stable metadata identity. Audit items: 6, 7, 9.
 
@@ -104,7 +104,7 @@ Repositories: SDK and Boilerplate; Tools may supply stable metadata identity. Au
 
 Gate: two games and two save slots retain independent data; incomplete/corrupt saves fail or recover cleanly; two log writes both remain present; LED/vibration/backlight requests work on hardware and reset safely on exit. Existing binaries retain their supported API behavior.
 
-## P5 — Build consistency, docs, and release validation
+## P5 â€” Build consistency, docs, and release validation
 
 Repositories: all three. Audit item: 11; closes validation for all items.
 
@@ -116,7 +116,7 @@ Repositories: all three. Audit item: 11; closes validation for all items.
 - Run all 33 examples as build/package consumers. Rebuild Doom and Prince as compatibility checks without unrelated feature work in their repositories.
 - Publish a local compatibility matrix and release notes naming the exact SDK/Tools/Boilerplate commits. Prepare releases for review; pushing/publishing follows the user's chosen workflow.
 
-Gate: all 12 audit findings have a fix and evidence, or an explicit documented disposition. Fresh builds/package validation pass for the template and examples. Device tests cover launcher → playground → save/load → output controls → exit → relaunch, plus Doom/Prince smoke checks. Unperformed hardware tests remain visibly pending.
+Gate: all 12 audit findings have a fix and evidence, or an explicit documented disposition. Fresh builds/package validation pass for the template and examples. Device tests cover launcher â†’ playground â†’ save/load â†’ output controls â†’ exit â†’ relaunch, plus Doom/Prince smoke checks. Unperformed hardware tests remain visibly pending.
 
 ## Proposed feature backlog
 
@@ -124,20 +124,20 @@ These are proposals beyond closing the audit. Priority describes value for this 
 
 | Priority | Proposal | User/developer benefit | Dependency | Effort |
 |---|---|---|---|---|
-| Next | Package inspector/validator | Diagnose a bad `.blit` before copying it to SD | P2/P3; included in the core plan | Small–medium |
-| Next | Minimal game generator alongside the playground | Start a small game without deleting five demo tabs; generate metadata/assets/build files consistently | P4/P5 | Small–medium |
+| Next | Package inspector/validator | Diagnose a bad `.blit` before copying it to SD | P2/P3; included in the core plan | Smallâ€“medium |
+| Next | Minimal game generator alongside the playground | Start a small game without deleting five demo tabs; generate metadata/assets/build files consistently | P4/P5 | Smallâ€“medium |
 | Next | Memory and audio diagnostics page | Heap high-water mark, free/largest block, allocation failures, PCM fill/underruns, frame timings | P1/P4 | Medium |
 | Next | Installer progress and precise failure screens | See verification/erase/write progress and recover from failure without opaque resets | P3 | Medium |
 | Next | Save manager | Separate slots, timestamps, checksum status, backup/restore, and explicit legacy save import | P4 | Medium |
-| Next | Asset budget report | See decoded RAM cost, flash cost, palette count, and compression ratio before building | P2/P5 | Small–medium |
+| Next | Asset budget report | See decoded RAM cost, flash cost, palette count, and compression ratio before building | P2/P5 | Smallâ€“medium |
 | Later | Safe unchanged-install shortcut | Reduce flash wear and startup delay through verified content identity | P3; prior shortcut was reverted after hardware failures | Medium |
-| Later | Runtime compatibility diagnostics | Explain missing API capabilities or incompatible package/device versions | P4/P5 | Small–medium |
+| Later | Runtime compatibility diagnostics | Explain missing API capabilities or incompatible package/device versions | P4/P5 | Smallâ€“medium |
 | Later | Game catalog improvements | Search/filter/favorites and last-played entries for larger SD libraries | P1/P4 | Medium |
 | Later | Screenshot correctness across screen modes | Capture RGB565 and palette games with correct colors | P2/P4 | Medium |
 | Later | Asset/resource lifetime helpers | Explicit owned/borrowed surfaces, cleanup helpers, and measured bounded caching | P1/P2 | Medium |
 | Later | Timekeeping and profiling improvements | Audit cycle-counter rollover, monotonic timing, and measurement overhead | P1/P4 | Medium |
-| Later | Audio tuning | Bounded ISR work, underrun recovery, and volume behavior based on measured device results | P1/P4 diagnostics | Medium–large |
-| Research | SD/live file deployment workflow | Inspect/validate/copy verified packages and optionally follow CDC logs from one host command | P2/P3/P5 | Medium–large |
+| Later | Audio tuning | Bounded ISR work, underrun recovery, and volume behavior based on measured device results | P1/P4 diagnostics | Mediumâ€“large |
+| Research | SD/live file deployment workflow | Inspect/validate/copy verified packages and optionally follow CDC logs from one host command | P2/P3/P5 | Mediumâ€“large |
 | Research | Shared simulator/test backend | Run selected SDK behavior on a desktop for faster game development | Stable P2/P4 interfaces | Large |
 | Research | Atomic multi-slot app updates | Preserve a known-good app during power interruption, with explicit flash partition tradeoffs | P3 and available flash budget | Large |
 
@@ -165,7 +165,7 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] P0 maintained regression/build workflow, including committed clean-source export validation.
 - [x] P1 core RAM ownership and startup acceptance, device diagnostic/relaunch and Prince allocator smoke checks.
 - [x] P2 asset/package and hardware offset acceptance; see docs/11_phase2_contracts.md for remaining broader validation observations.
-- [x] P3 installer/cache integrity, controlled hardware recovery and SD removal/reinsert acceptance; final fixture cleanup pending.
+- [x] P3 installer/cache integrity, controlled hardware recovery, SD removal/reinsert acceptance and final cleanup.
 - [ ] P4 API/save/output fixes.
 - [ ] P5 build/docs/release validation.
 - [ ] Select and implement optional features after the relevant gates.
