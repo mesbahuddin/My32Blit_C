@@ -65,5 +65,17 @@
             "displayName": "Release (with debug info)",
             "configurePreset": "RelWithDebInfo"
         }
+    ],
+    "testPresets": [
+        {
+            "name": "MinSizeRel",
+            "configurePreset": "MinSizeRel",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            }
+        }
     ]
 }

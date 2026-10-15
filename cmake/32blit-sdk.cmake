@@ -1,13 +1,17 @@
 # 32Blit C SDK Helper
 # This file provides the blit_executable() function to simplify game builds
 
-set(SDK_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
+get_filename_component(SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(ENGINE_DIR ${SDK_DIR}/src/sdk/engine)
 set(STANDALONE_DIR ${SDK_DIR}/standalone)
 if(NOT DEFINED TOOLS_DIR)
-    set(TOOLS_DIR ${SDK_DIR}/../My32Blit_C_Tools)
+    get_filename_component(TOOLS_DIR "${SDK_DIR}/../My32Blit_C_Tools" ABSOLUTE)
 endif()
-set(PYTHON_EXEC ${TOOLS_DIR}/.venv/Scripts/python.exe)
+get_filename_component(TOOLS_DIR "${TOOLS_DIR}" ABSOLUTE)
+include("${CMAKE_CURRENT_LIST_DIR}/tools/python.cmake")
+if(NOT CMAKE_OBJCOPY)
+    find_program(CMAKE_OBJCOPY NAMES arm-none-eabi-objcopy REQUIRED)
+endif()
 
 function(blit_executable TARGET_NAME SOURCES METADATA_FILE)
     # 1. Add the executable with startup and API bridge
@@ -40,9 +44,7 @@ function(blit_executable TARGET_NAME SOURCES METADATA_FILE)
         ${SDK_DIR}/src/utils/logger/logger.c
     )
 
-    # NOTE: engine/save.c is NOT linked — it depends on file.c and app_manager.c
-    #       which require FatFS and BSP (firmware-only). Standalone apps don't
-    #       have file I/O through the engine.
+    # Standalone file/save/output services are mediated by api_bridge.c.
 
     # 2. Set CPU/FPU Flags for both compiler and linker
     set(CPU_FLAGS -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard)
@@ -82,79 +84,66 @@ function(blit_executable TARGET_NAME SOURCES METADATA_FILE)
 
     target_link_libraries(${TARGET_NAME} PRIVATE c m gcc)
 
-    # 5. Post-Build: Bin and .blit generation
-    add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
-        COMMAND arm-none-eabi-objcopy -O binary -S $<TARGET_FILE:${TARGET_NAME}> ${TARGET_NAME}.bin
-        COMMAND ${PYTHON_EXEC} ${TOOLS_DIR}/blit_build.py relocs --elf-file $<TARGET_FILE:${TARGET_NAME}> --bin-file ${TARGET_NAME}.bin --output ${TARGET_NAME}.blit --metadata ${METADATA_FILE}
-        COMMENT "Building ${TARGET_NAME}.bin and ${TARGET_NAME}.blit"
-        VERBATIM
-    )
+    # Linker-script edits must relink; metadata edits only repackage.
+    set_property(TARGET ${TARGET_NAME} APPEND PROPERTY LINK_DEPENDS "${SDK_DIR}/src/sdk/app.ld")
+    get_filename_component(METADATA_FILE "${METADATA_FILE}" ABSOLUTE)
+    set(package_manifest "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_package.cmake")
+    blit_generate_manifest("${METADATA_FILE}" "${package_manifest}" "${CMAKE_CURRENT_BINARY_DIR}" metadata)
+    include("${package_manifest}")
+    set(bin "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}.bin")
+    set(package "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}.blit")
+    add_custom_command(OUTPUT "${bin}"
+        COMMAND "${CMAKE_OBJCOPY}" -O binary -S "$<TARGET_FILE:${TARGET_NAME}>" "${bin}"
+        DEPENDS ${TARGET_NAME}
+        VERBATIM)
+    add_custom_command(OUTPUT "${package}"
+        COMMAND "${PYTHON_EXEC}" "${TOOLS_DIR}/blit_build.py" relocs
+            --elf-file "$<TARGET_FILE:${TARGET_NAME}>" --bin-file "${bin}"
+            --output "${package}" --metadata "${METADATA_FILE}"
+        DEPENDS "${bin}" ${TARGET_NAME} "${package_manifest}" ${ASSET_DEPENDS}
+        COMMENT "Packaging ${TARGET_NAME}.blit"
+        VERBATIM)
+    add_custom_target(${TARGET_NAME}_package ALL DEPENDS "${package}")
 endfunction()
 
-# Function to build assets from YAML configuration with dependency tracking
+# Configure failures must stop immediately instead of including stale outputs.
+function(blit_generate_manifest CONFIG OUTPUT DEST MODE)
+    execute_process(COMMAND "${PYTHON_EXEC}" "${TOOLS_DIR}/blit_cmake.py"
+        --config "${CONFIG}" --cmake "${OUTPUT}" --output-dir "${DEST}" --mode "${MODE}"
+        RESULT_VARIABLE result ERROR_VARIABLE error)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "Dependency scan failed for ${CONFIG}: ${error}")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${CONFIG}" "${TOOLS_DIR}/blit_cmake.py")
+endfunction()
+
 function(blit_assets_yaml TARGET CONFIG_FILE)
     cmake_parse_arguments(ARG "COMPRESS" "OUTPUT_DIR" "" ${ARGN})
-
+    get_filename_component(CONFIG_FILE "${CONFIG_FILE}" ABSOLUTE)
     if(NOT ARG_OUTPUT_DIR)
-        set(ARG_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+        set(ARG_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/assets")
     endif()
-
-    # Resolve CONFIG_FILE to absolute path
-    if(IS_ABSOLUTE ${CONFIG_FILE})
-        set(CONFIG_FILE_ABS "${CONFIG_FILE}")
-    else()
-        set(CONFIG_FILE_ABS "${CMAKE_CURRENT_SOURCE_DIR}/${CONFIG_FILE}")
-    endif()
-    
-    set(ASSET_CMAKE_FILE ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}_assets.cmake)
-    
-    # Generate CMake dependency file at configure time
-    # (must exist before include() runs)
-    execute_process(
-        COMMAND ${PYTHON_EXEC} ${TOOLS_DIR}/blit_cmake.py
-            --config ${CONFIG_FILE_ABS}
-            --cmake ${ASSET_CMAKE_FILE}
-            --output-dir ${ARG_OUTPUT_DIR}
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    )
-    
-    # Include the generated cmake file to get ASSET_DEPENDS and ASSET_OUTPUTS
-    include(${ASSET_CMAKE_FILE})
-    
-    # Build compress flag
+    get_filename_component(ARG_OUTPUT_DIR "${ARG_OUTPUT_DIR}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+    set(manifest "${CMAKE_CURRENT_BINARY_DIR}/${TARGET}_assets.cmake")
+    blit_generate_manifest("${CONFIG_FILE}" "${manifest}" "${ARG_OUTPUT_DIR}" assets)
+    include("${manifest}")
+    set(compress_flag "")
     if(ARG_COMPRESS)
-        set(COMPRESS_FLAG --compress)
-    else()
-        set(COMPRESS_FLAG "")
+        set(compress_flag --compress)
     endif()
-    
-    # Build assets with dependency tracking
-    add_custom_command(
-        OUTPUT ${ASSET_OUTPUTS}
-        COMMAND ${PYTHON_EXEC} ${TOOLS_DIR}/blit_assets.py
-            --config ${CONFIG_FILE_ABS}
-            --output ${ARG_OUTPUT_DIR}
-            ${COMPRESS_FLAG}
-        DEPENDS ${ASSET_DEPENDS} ${CONFIG_FILE}
+    add_custom_command(OUTPUT ${ASSET_OUTPUTS}
+        COMMAND "${PYTHON_EXEC}" "${TOOLS_DIR}/blit_assets.py"
+            --config "${CONFIG_FILE}" --output "${ARG_OUTPUT_DIR}" ${compress_flag}
+        DEPENDS "${manifest}" ${ASSET_DEPENDS}
         COMMENT "Building assets for ${TARGET}"
-        VERBATIM
-    )
-    
-    # Create a custom target that depends on the outputs
-    add_custom_target(${TARGET}_assets ALL DEPENDS ${ASSET_OUTPUTS})
-    
-    # Make the main target depend on the assets
+        VERBATIM)
+    add_custom_target(${TARGET}_assets DEPENDS ${ASSET_OUTPUTS})
     add_dependencies(${TARGET} ${TARGET}_assets)
-
-    # Add generated .c files to the target's sources so LTO doesn't strip them
-    foreach(OUT_FILE ${ASSET_OUTPUTS})
-        if("${OUT_FILE}" MATCHES "\\.c$")
-            set_source_files_properties("${OUT_FILE}" PROPERTIES GENERATED TRUE)
-            target_sources(${TARGET} PRIVATE ${OUT_FILE})
+    foreach(output IN LISTS ASSET_OUTPUTS)
+        if(output MATCHES "\\.c$")
+            target_sources(${TARGET} PRIVATE "${output}")
         endif()
     endforeach()
-
-    # Add build directory to include path so #include "font_asset.h" works
-    target_include_directories(${TARGET} PRIVATE ${ARG_OUTPUT_DIR})
+    target_include_directories(${TARGET} PRIVATE "${ARG_OUTPUT_DIR}")
 endfunction()
-

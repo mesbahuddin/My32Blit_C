@@ -349,3 +349,11 @@ set_property(TARGET ${CMAKE_PROJECT_NAME} APPEND PROPERTY ADDITIONAL_CLEAN_FILES
 )
 
   
+
+# CTest performs the maintained strict gate in fresh directories.
+include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME workspace-strict
+        COMMAND "${Python_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/../My32Blit_C_Tools/verify_workspace.py"
+            --strict --build-root "${CMAKE_BINARY_DIR}/verification")
+endif()

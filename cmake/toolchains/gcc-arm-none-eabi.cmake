@@ -8,7 +8,7 @@ set(CMAKE_SYSTEM_PROCESSOR          arm)
 # Workaround for bare-metal compiler detection
 set(CMAKE_TRY_COMPILE_TARGET_TYPE   STATIC_LIBRARY)
 
-set(CROSS_COMPILER_PREFIX           arm-none-eabi)
+set(CROSS_COMPILER_PREFIX arm-none-eabi CACHE STRING "GNU bare-metal tool prefix")
 
 # --- Toolchain Discovery ---
 # Locate the STM32CubeCLT installation. Resolution order:
