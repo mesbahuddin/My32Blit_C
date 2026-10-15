@@ -1,7 +1,7 @@
 # Optional installer progress and failure screens
 
-15 October 2026. Implemented and host accepted on `codex/32blit-hardening`;
-physical device acceptance pending.
+15 October 2026. Implemented, host accepted and device accepted on
+`codex/32blit-hardening`.
 
 ## User behavior
 
@@ -57,10 +57,8 @@ ARM fixture without depending on the graphical presentation.
 
 ## Acceptance
 
-The initial firmware build succeeds with 88,824 bytes in internal flash and the
-existing 19,264-byte contiguous resident heap budget. The 21 installer/cache ARM
-tests pass after correcting a checksum fixture that previously damaged a
-relocation target. Five added tests cover stage ordering/bounds, specific error
+The 21 installer/cache ARM tests pass. Five added tests cover stage
+ordering/bounds, specific error
 causes and first-error retention, checksum rejection without erase and retry,
 cache-hit versus refresh stages, and cache write/record failures.
 
@@ -70,9 +68,37 @@ The final firmware also uses 88,824 flash bytes and retains the 19,264-byte
 resident heap budget. The app API remains 1.2. This feature changes resident
 storage/UI code; existing SD packages are retained for the device smoke checks.
 
-Physical gates remain pending: visible staged progress and successful app
-launch; persistent checksum rejection before erase and B recovery; Doom/Prince
-cache checks/gameplay on this firmware; final removal of the corrupt test
-package and preservation of SD files. Host builds do not establish these UI and
-peripheral results. Extended power-loss and physical flash-failure tests are
-outside this feedback feature's acceptance.
+Implementation commits: SDK `f9c3a8d`, Tools `243eb73`.
+
+## Device results
+
+The final firmware was programmed at 0x08000000 and passed readback verification.
+SHA256: `56f1583c2c16fa3490a50de28f05dca4c0df0f3f8111229d2d587034efa0430d`.
+The SD's 27 tracked files were backed up before copying `install_bad_crc.blit`;
+existing game packages were retained.
+
+The persistent failure screen was captured with the correct filename, GAME
+PACKAGE operation, VERIFYING SD DATA stage, PACKAGE CHECKSUM MISMATCH cause,
+rebuild/recopy hint, NO FLASH ERASE STARTED and B return instruction. The resident
+failure status also records checksum rejection with no erase attempt. CFSR and
+HFSR were zero.
+
+The user confirmed B recovery and the requested progress/valid-launch check.
+The captured P1 Memory Check shows PASS/7F, frame 1,250, neutral buttons/stick and
+clear fault registers. The user then tested both Doom and Prince and reported
+all OK in response to the progress/gameplay check; post-test CFSR and HFSR were
+zero. Moving progress stages are user-observed acceptance rather than a recorded
+video, and the game checks are smoke tests rather than extended gameplay.
+
+All **29 final SD hash checks pass**: the 27 tracked files are byte-for-byte
+unchanged, and the Doom WAD/Prince blob match their recorded P5 baselines. Saves,
+settings/calibration, cache records, existing packages and logs are preserved.
+Only the exact deployed checksum-test package was removed after its hash was
+matched; absence was verified and the SD safely ejected.
+
+Device reports, screenshots, backups and programmer logs are in workspace
+`.audit-20261015/optional-installer-device/`, including `acceptance-progress.json`,
+`final-sd-verification.json` and `cleanup.json`. Error injection for flash
+write/readback/cache-record failures is covered by ARM fixtures. Extended
+power-loss and physical flash-failure tests remain outside this feature's
+acceptance; a forced full asset-cache refresh was not added to this device run.
