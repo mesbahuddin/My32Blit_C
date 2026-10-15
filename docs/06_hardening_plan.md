@@ -130,7 +130,7 @@ These are proposals beyond closing the audit. Priority describes value for this 
 |---|---|---|---|---|
 | Done (P2) | Package inspector/validator | Diagnose a bad `.blit` before copying it to SD | P2/P3; included in the core plan | Smallâ€“medium |
 | Done (host validated) | Minimal game generator alongside the playground | Start a small game without deleting five demo tabs; generate metadata/assets/build files consistently | P4/P5 | Smallâ€“medium |
-| Next | Memory and audio diagnostics page | Heap high-water mark, free/largest block, allocation failures, PCM fill/underruns, frame timings | P1/P4 | Medium |
+| Done (device accepted) | Memory and audio diagnostics page | Heap high-water mark, free/largest block, allocation failures, PCM fill/underruns, frame timings | P1/P4 | Medium |
 | Next | Installer progress and precise failure screens | See verification/erase/write progress and recover from failure without opaque resets | P3 | Medium |
 | Next | Save manager | Separate slots, timestamps, checksum status, backup/restore, and explicit legacy save import | P4 | Medium |
 | Next | Asset budget report | See decoded RAM cost, flash cost, palette count, and compression ratio before building | P2/P5 | Smallâ€“medium |
@@ -152,7 +152,7 @@ The recommended first optional bundle is the minimal game generator, diagnostics
 The user authorized optional feature work on 15 October 2026 after committing the P5 progress. Keep feature changes on `codex/32blit-hardening` and make separate implementation commits.
 
 1. **Minimal game generator: implemented and host validated.** Tools `blit_new.py` plus `templates/minimal` create a small movable-icon C game, bounded heap stubs, metadata, icon/asset manifest and configure/build presets. The CLI refuses existing destinations, validates package fields/identity and uses a configurable SDK path. See the [generator guide](../../My32Blit_C_Tools/docs/project_generator.md).
-2. **Memory/audio diagnostics: implemented and host validated; device acceptance pending.** The sixth playground tab measures local/resident heap state, opt-in allocator failures, PCM queue events and frame timing. The append-only API 1.2 preserves the 1.1 prefix. All 82 strict checks and 35 consumer builds pass; see [contracts and results](16_optional_memory_audio_diagnostics.md). Largest free block is explicitly unavailable through public newlib statistics. Implementation commits: SDK `1903336`, Tools `ec19f62`, Boilerplate `33ea1a2`.
+2. **Memory/audio diagnostics: implemented, host validated and device accepted.** The sixth playground tab measures local/resident heap state, opt-in allocator failures, PCM queue events and frame timing. The append-only API 1.2 preserves the 1.1 prefix. All 82 strict checks and 35 consumer builds pass. Physical controls/counter reset and existing Doom/Prince compatibility pass on API 1.2, with clear fault registers; see [contracts and results](16_optional_memory_audio_diagnostics.md). Largest free block is explicitly unavailable through public newlib statistics. Implementation commits: SDK `1903336`, Tools `ec19f62`, Boilerplate `33ea1a2`.
 3. **Asset budget report: queued.** Report encoded flash cost, decoded RAM cost and palette/compression information during builds.
 4. **Installer progress/error screens: queued.** Surface verification/erase/write stages and specific recovery information using the accepted storage contracts.
 
@@ -186,6 +186,6 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] P4 API/save/output fixes and core device acceptance.
 - [x] P5 build/docs and core local release validation; unperformed CI dispatch and broader coverage remain explicit in the release matrix.
 - [x] Select the first optional bundle and implement/host-validate the minimal game generator.
-- [ ] Memory/audio diagnostics.
+- [x] Memory/audio diagnostics: host/ARM gate, physical page/counter reset and existing-game compatibility accepted.
 - [ ] Asset budget report.
 - [ ] Installer progress and precise failure screens.

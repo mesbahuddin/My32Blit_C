@@ -1,6 +1,6 @@
 # Optional memory/audio diagnostics
 
-15 October 2026. Status: implementation and host/ARM acceptance complete; dedicated device acceptance pending. The full strict run passes **82 checks** (zero skips/expected failures). All 33 examples plus Doom/Prince build/package and validate at 0/64/128 KiB. Reports: workspace `.audit-20261015/optional-diagnostics-release/20261015T152501782913Z/verification.json` and `.audit-20261015/optional-diagnostics-consumers/consumers.json`.
+15 October 2026. Status: implementation, host/ARM acceptance and dedicated device acceptance complete. The full strict run passes **82 checks** (zero skips/expected failures). All 33 examples plus Doom/Prince build/package and validate at 0/64/128 KiB. Reports: workspace `.audit-20261015/optional-diagnostics-release/20261015T152501782913Z/verification.json` and `.audit-20261015/optional-diagnostics-consumers/consumers.json`.
 
 Implementation combination: SDK `1903336`, Tools `ec19f62`, Boilerplate `33ea1a2`, all on `codex/32blit-hardening`.
 
@@ -48,4 +48,14 @@ The runtime snapshot has 72 bytes: version 1, byte length, resident heap diagnos
 
 New ARM fixtures execute the actual tracked Boilerplate `_sbrk`, allocator wrappers, diagnostic snapshot functions, PCM producer/mixer/reset and API bridge. Tests cover peak retention after shrink, rejected adjustment stability, zero-size allocation semantics, read-only snapshots, full FIFO/drop behavior, one empty event per episode, reset, short output buffers/guards and 1.1/1.2 negotiation. Allocator classification uses controlled mock allocation results; the full playground build uses real newlib.
 
-The existing 75-check suite also passes, and an additional generator check rejects SDKs lacking the required tracked-heap headers before creating a project, including firmware/template maps, package/sprite/installer/save behavior and the generated starter heap. The firmware heap budget remains **19,264 bytes**. No allocator replacement, audio backend rewrite, package-layout change or custom-game pool retuning is included. Physical page/counter and existing-game compatibility checks remain pending before calling this optional feature device accepted.
+The existing 75-check suite also passes, and an additional generator check rejects SDKs lacking the required tracked-heap headers before creating a project, including firmware/template maps, package/sprite/installer/save behavior and the generated starter heap. The firmware heap budget remains **19,264 bytes**. No allocator replacement, audio backend rewrite, package-layout change or custom-game pool retuning is included. Physical page/counter, relaunch reset and existing-game compatibility checks pass as recorded below.
+
+## Device acceptance
+
+The final 82-check release firmware was flashed at 0x08000000 and passed programmer readback verification. Live reads confirm API 1.2, a 196-byte extension table and capabilities 7. The deployed playground package was copied and readback verified; artifact hashes are recorded in workspace .audit-20261015/optional-diagnostics-device/artifacts.json.
+
+The user completed A/B allocation/free, X failure and Y PCM tests. The captured page shows allocation failures 5, break failures 0, PCM peak 256/4095, empty episodes 5, drops 0 and 58 FPS. After exit/relaunch, a second untouched page capture confirms allocation/break failures and PCM fill/peak/empty/drop all zero, again at 58 FPS. These snapshots verify observed counters; the allocation/free transitions were user tested rather than captured individually.
+
+Existing corrected P5 Doom and Prince packages were retained. The user confirmed Doom movement/release, firing and sound, then Prince intro music, gameplay and LEFT/RIGHT release. CFSR and HFSR were zero during both games and both playground checks. This is a compatibility smoke check, not extended gameplay or an audio-quality benchmark.
+
+Final SD verification passes all 29 hash checks: 27 backed-up files (the playground matches its intended replacement; the other 26 are unchanged), plus the Doom WAD and Prince asset blob against the recorded P5 baseline. Saves, calibration, cache records, existing game packages and logs are preserved. The SD was safely ejected afterward. Reports, captures and programmer logs are in workspace .audit-20261015/optional-diagnostics-device/; cceptance-progress.json and inal-sd-verification.json record the completed gate.
