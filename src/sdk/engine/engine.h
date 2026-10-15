@@ -16,6 +16,10 @@
 #include "engine/save.h"
 #include "logger/logger.h"
 
+#ifdef BLIT_APP_BUILD
+#include "app_callbacks.h"
+#endif
+
 /* Performance annotations — place hot code in ITCM and hot data in DTCM */
 #define HOT_CODE  __attribute__((section(".itcm")))
 #define HOT_DATA  __attribute__((section(".dtcm_data")))

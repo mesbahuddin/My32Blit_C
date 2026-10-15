@@ -1,4 +1,5 @@
 #include "engine/api_abi.h"
+#include "engine/app_callbacks.h"
 #include "engine/save.h"
 /*
  * API bridge for standalone .blit applications.
@@ -51,10 +52,6 @@ blit_surface_t blit_fb;
 /* Forward declarations */
 void blit_update_timers(uint32_t time);
 void blit_update_tweens(uint32_t time);
-
-extern void init(uint32_t time);
-extern int  update(uint32_t time);
-extern void render(uint32_t time);
 
 /* --- Engine functions via firmware API --- */
 
