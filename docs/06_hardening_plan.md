@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 complete. P1 core memory and Prince smoke checks passed; remaining acceptance is tracked separately. P2 code/host checks pass; device offset/render acceptance is pending. P3â€“P5 remain pending beyond targeted prerequisites.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0–P3 core acceptance passed. P3 has 52 strict host/ARM tests, both games tested on first/repeat cache launches, nine controlled hardware recovery checks, and user-confirmed physical SD removal/reinsert recovery. Final SD fixture cleanup is pending. P4–P5 remain open; broader visual and game-budget observations are tracked separately.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -75,6 +75,8 @@ Repositories: Tools and SDK. Audit items: 3, 10, 12; incremental asset work from
 Gate: tools-to-loader round trips match the original pixels; malformed fixtures fail safely; packaged apps validate at offset zero and at two nonzero offsets. Device validation is required for actual execution at nonzero offsets.
 
 ## P3 â€” Installer and QSPI cache integrity
+
+Status: implementation, all 52 strict tests and core device acceptance passed; final SD fixture cleanup is pending. See [P3 storage integrity](13_phase3_storage.md).
 
 Repository: SDK; Tools supplies validation/checksum fixtures. Audit items: 4, 5.
 
@@ -163,7 +165,7 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] P0 maintained regression/build workflow, including committed clean-source export validation.
 - [x] P1 core RAM ownership and startup acceptance, device diagnostic/relaunch and Prince allocator smoke checks.
 - [x] P2 asset/package and hardware offset acceptance; see docs/11_phase2_contracts.md for remaining broader validation observations.
-- [ ] P3 installer/cache integrity fixes.
+- [x] P3 installer/cache integrity, controlled hardware recovery and SD removal/reinsert acceptance; final fixture cleanup pending.
 - [ ] P4 API/save/output fixes.
 - [ ] P5 build/docs/release validation.
 - [ ] Select and implement optional features after the relevant gates.
