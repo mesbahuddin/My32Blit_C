@@ -122,8 +122,10 @@ Rebuilt Doom installed successfully with 2500 streamed relocations and entered
 gameplay. Its smoke check exposed analog-center drift, fixed in the firmware
 as described in [12_board_joystick_calibration.md](12_board_joystick_calibration.md).
 The user confirmed joystick/D-pad movement and release work after calibration;
-live SWD showed neutral input and zero CFSR/HFSR. Doom sound confirmation and
-rebuilt Prince gameplay checks remain pending.
+live SWD showed neutral input and zero CFSR/HFSR. Calibration subsequently
+reloaded across reset and Prince installed with 2564 streamed relocations;
+SWD confirmed active Prince callbacks, neutral input and zero CFSR/HFSR.
+Doom sound confirmation and rebuilt Prince music/gameplay checks remain pending.
 
 The Tools `blit.py inspect`/`validate` commands inspect lengths, pointers,
 relocations, metadata, sprite streams, checksum and a requested install offset

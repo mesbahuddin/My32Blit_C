@@ -69,4 +69,10 @@ and physical D-pad movement/release. Follow-up SWD showed all released buttons
 and both axes zero, Doom's joystick commands zero, active gameplay counters,
 the saved calibration still applied, and zero CFSR/HFSR. Evidence:
 `.audit-20261015/device-p2/doom-calibration-confirmed.log`.
-Persistence across a reset and rebuilt Prince gameplay acceptance remain pending.
+After exit/reset, CDC logged `Loaded board stick center 40291,34748` before
+launching Prince. The new Prince image installed with 2564 streamed relocations.
+SWD confirmed the same calibration/CRC, zero released analog/button values and
+zero CFSR/HFSR while Prince was active. Persistence across reset is verified.
+Evidence: `device-p2/prince-calibration-reboot-serial.log` and
+`device-p2/prince-calibration-state.log` under `.audit-20261015/`.
+Rebuilt Prince music/gameplay acceptance remains pending.
