@@ -1,3 +1,7 @@
+#include "engine/api_abi.h"
+#include "engine/save.h"
+#include "engine/app_manager.h"
+#include <math.h>
 #include "flash_storage.h"
 #include "api.h"
 #include "engine.h"
@@ -24,76 +28,6 @@
 extern blit_audio_channel_t *blit_channels;
 extern uint32_t blit_audio_volume;
 
-typedef struct {
-    uint16_t version_major;
-    uint16_t version_minor;
-    uint8_t pad[48];
-    void *channels_ptr;
-    void (*set_screen_mode)(uint32_t mode);
-    void (*set_screen_palette)(const void *colours, int num_cols);
-    uint32_t (*now)(void);
-    uint32_t (*random)(void);
-    void (*exit)(bool is_error);
-    void (*debug)(const char *message);
-    void *(*open_file)(const char *file, int mode);
-    int32_t (*read_file)(void *fh, uint32_t offset, uint32_t length, char *buffer);
-    int32_t (*write_file)(void *fh, uint32_t offset, uint32_t length, const char *buffer);
-    int32_t (*close_file)(void *fh);
-    uint32_t (*get_file_length)(void *fh);
-    bool (*is_storage_available)(void);
-    uint8_t *(*get_screen_data)(void);
-    uint32_t *volume_ptr;
-    void (*set_framebuffer)(uint8_t *data, uint32_t max_size, uint32_t max_w, uint32_t max_h);
-    /* QSPI asset cache (P2): copies an SD file into QSPI flash at the given
-     * offset using full content verification in launcher context.
-     * Returns 0 on success/already-cached, nonzero on failure. */
-    int (*cache_file)(const char *sd_path, uint32_t flash_offset);
-    /* P3.3: request a display flip. The app-manager loop normally calls
-     * bsp_display_flip() every frame, but SDLPoP blocks inside the game's
-     * init() — so the app requests the flip itself. Appended at the end so
-     * older .blit games (built against the shorter table) still work. */
-    void (*flip)(void);
-    /* P3.3: watchdog feed. The game blocks inside init(), so the app feeds
-     * the IWDG itself; a hang resets the board after ~15s. */
-    void (*wdg_kick)(void);
-    /* P4 (b25): drain the USB CDC log ring (see api_log_tick). */
-    void (*log_tick)(void);
-    /* P5 (b33): live input poll (see api_input_tick). */
-    void (*input_tick)(void);
-    /* P5 (b39): system menu overlay (see api_menu_*). */
-    void (*menu_toggle)(void);
-    void (*menu_tick)(void);
-    int (*menu_active)(void);
-    /* P6: game-PCM audio ring (see api_pcm_*). */
-    void (*pcm_push)(const int16_t *samples, int count);
-    int (*pcm_fill)(void);
-} blit_api_table_t;
-
-typedef struct {
-    uint16_t pad[2];
-    uint32_t buttons_state;
-    uint32_t buttons_pressed;
-    uint32_t buttons_released;
-    uint32_t buttons_hack_left;
-    uint32_t buttons_hack_right;
-    float vibration;
-    float joystick_x;
-    float joystick_y;
-    float tilt_x;
-    float tilt_y;
-    float tilt_z;
-    uint8_t LED_r, LED_g, LED_b, LED_a;
-    uint8_t pad2[32];
-    void (*message_received)(const uint8_t *data, uint16_t len);
-    uint8_t pad3[3];
-    bool tick_function_changed;
-    uint8_t pad4[3];
-} blit_api_data_t;
-
-// API base address 0x0000f800 (ITCM RAM)
-#define API_TABLE ((blit_api_table_t *)0x0000f800)
-#define API_DATA  ((blit_api_data_t  *)0x0000f900)
-
 extern uint8_t __fb_start;
 
 static uint8_t* api_get_screen_data(void) {
@@ -106,6 +40,7 @@ static void api_set_screen_mode(uint32_t mode) {
 
 static void api_exit(bool is_error) {
     (void)is_error;
+    blit_app_manager_prepare_exit();
     NVIC_SystemReset();
 }
 
@@ -126,8 +61,7 @@ static int32_t api_write_file(void *fh, uint32_t offset, uint32_t length, const 
 
 static int32_t api_close_file(void *fh) {
     blit_file_t f = {fh, 0};
-    blit_file_close(&f);
-    return 0;
+    return blit_file_close_checked(&f) ? 0 : -1;
 }
 
 static uint32_t api_get_file_length(void *fh) {
@@ -136,7 +70,8 @@ static uint32_t api_get_file_length(void *fh) {
 }
 
 static bool api_is_storage_available(void) {
-    return true; 
+    extern bool bsp_sd_card_is_mounted(void);
+    return bsp_sd_card_is_mounted();
 }
 
 static void api_debug(const char *message) {
@@ -253,11 +188,26 @@ static int api_cache_file(const char *sd_path, uint32_t flash_offset) {
     return flash_cache_file(sd_path, flash_offset) ? 0 : -1;
 }
 
+static bool api_apply_outputs(float vibration, float backlight, uint32_t rgba) {
+    bool valid = isfinite(vibration) && isfinite(backlight);
+    if (!isfinite(vibration)) vibration = 0;
+    if (!isfinite(backlight)) backlight = 1;
+    blit_vibration = vibration < 0 ? 0 : vibration > 1 ? 1 : vibration;
+    blit_backlight = backlight < 0 ? 0 : backlight > 1 ? 1 : backlight;
+    blit_LED = (blit_pen_t){rgba & 255u, (rgba >> 8) & 255u, (rgba >> 16) & 255u, (rgba >> 24) & 255u};
+    bsp_sync_outputs();
+    return valid;
+}
+bool blit_outputs_commit(void) { bsp_sync_outputs(); return true; }
+bool blit_api_has_capability(uint32_t capability) {
+    return blit_api_extension_has(API_TABLE, capability);
+}
+
 void blit_api_init(void) {
     blit_api_table_t *table = API_TABLE;
     memset(table, 0, sizeof(blit_api_table_t));
     table->version_major = BLIT_API_VERSION_MAJOR;
-    table->version_minor = BLIT_API_VERSION_MINOR;
+    table->version_minor = BLIT_API_EXTENSION_MINOR;
     table->channels_ptr = blit_channels;
     table->volume_ptr = &blit_audio_volume;
     table->now = blit_now;
@@ -283,6 +233,15 @@ void blit_api_init(void) {
     table->menu_active = api_menu_active;
     table->pcm_push = api_pcm_push;
     table->pcm_fill = api_pcm_fill;
+    table->extension_magic = BLIT_API_EXTENSION_MAGIC;
+    table->table_bytes = sizeof(*table);
+    table->capabilities = BLIT_CAP_SAVES | BLIT_CAP_OUTPUTS;
+    table->set_save_identity = blit_set_save_identity;
+    table->save_data = blit_save_data;
+    table->load_data = blit_load_data;
+    table->remove_save = blit_remove_save;
+    table->apply_outputs = api_apply_outputs;
+    table->get_save_path = blit_get_save_path;
 
     memset(API_DATA, 0, sizeof(blit_api_data_t));
 }
@@ -301,6 +260,8 @@ void blit_api_update(void) {
     data->tilt_y = tilt.y;
     data->tilt_z = tilt.z;
 
+    /* Legacy data prefix remains readable; new apps publish requests through
+     * apply_outputs. Input publication never consumes or replaces app requests. */
     data->vibration = blit_input.vibration;
     
     // Also share master volume

@@ -66,6 +66,9 @@ typedef struct {
 
 extern blit_audio_channel_t *blit_channels;
 void blit_audio_init(void);
+#ifndef BLIT_APP_BUILD
+void blit_audio_reset(void);
+#endif
 
 // Sample playback functions removed for firmware layout compatibility
 void blit_audio_channel_trigger_attack(blit_audio_channel_t *c);

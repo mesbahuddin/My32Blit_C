@@ -65,6 +65,7 @@ static bool menu_active = false;
 static int selected = 0;
 static int volume_val = 100;
 static int brightness_val = 255;
+float blit_menu_backlight_limit(void) { return (float)brightness_val / 255.0f; }
 static uint32_t repeat_timer = 0;
 static const char *center_status = "Release stick; A:Save";
 
@@ -251,7 +252,7 @@ void blit_menu_system_update(void) {
     if(selected == 1 && repeat) {
         if(blit_buttons_state(BLIT_BUTTON_DPAD_LEFT) && brightness_val > 0) brightness_val--;
         if(blit_buttons_state(BLIT_BUTTON_DPAD_RIGHT) && brightness_val < 255) brightness_val++;
-        bsp_backlight_set((uint8_t)brightness_val); blit_backlight = (float)brightness_val / 255.0f;
+        bsp_backlight_set((uint8_t)brightness_val);
     }
     if(selected == 2 && (blit_buttons_released(BLIT_BUTTON_A) || blit_buttons_pressed(BLIT_BUTTON_DPAD_LEFT) || blit_buttons_pressed(BLIT_BUTTON_DPAD_RIGHT))) {
         blit_input_joystick_dpad_decoupled = !blit_input_joystick_dpad_decoupled;
@@ -268,7 +269,7 @@ void blit_menu_system_update(void) {
     if(selected == 4 && blit_buttons_released(BLIT_BUTTON_A)) { page = PG_BATTERY; return; }
     if(selected == 5 && blit_buttons_released(BLIT_BUTTON_A)) { page = PG_ABOUT; return; }
     if(selected == 6 && blit_buttons_released(BLIT_BUTTON_A)) { blit_power_off_request(); return; }
-    if(selected == 7 && blit_buttons_released(BLIT_BUTTON_A)) { HAL_Delay(50); NVIC_SystemReset(); }
+    if(selected == 7 && blit_buttons_released(BLIT_BUTTON_A)) { blit_app_manager_prepare_exit(); HAL_Delay(50); NVIC_SystemReset(); }
     if(selected == 3 && blit_buttons_released(BLIT_BUTTON_A)) { take_screenshot(); }
 }
 

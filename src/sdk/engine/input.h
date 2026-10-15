@@ -83,6 +83,9 @@ bool blit_buttons_pressed(uint32_t button);
  */
 bool blit_buttons_released(uint32_t button);
 
+/* Publish requested vibration/LED/backlight; false when unsupported. */
+bool blit_outputs_commit(void);
+
 extern bool blit_input_joystick_dpad_decoupled;
 
 #endif // BLIT_INPUT_H

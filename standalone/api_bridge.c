@@ -1,3 +1,5 @@
+#include "engine/api_abi.h"
+#include "engine/save.h"
 /*
  * API bridge for standalone .blit applications.
  * Maps the firmware's API function table to the engine's global symbols.
@@ -33,82 +35,14 @@
 #include "engine/file.h"
 
 #define BLIT_API_VERSION_MAJOR 1
-#define BLIT_API_VERSION_MINOR 0
 
 /* --- Firmware API table layout (matches APIConst in api_private.hpp) --- */
-typedef struct {
-    uint16_t version_major;
-    uint16_t version_minor;
-    uint8_t pad[48];
-    void *channels_ptr;
-    void (*set_screen_mode)(uint32_t mode);
-    void (*set_screen_palette)(const void *colours, int num_cols);
-    uint32_t (*now)(void);
-    uint32_t (*random)(void);
-    void (*exit)(bool is_error);
-    void (*debug)(const char *message);
-    void *(*open_file)(const char *file, int mode);
-    int32_t (*read_file)(void *fh, uint32_t offset, uint32_t length, char *buffer);
-    int32_t (*write_file)(void *fh, uint32_t offset, uint32_t length, const char *buffer);
-    int32_t (*close_file)(void *fh);
-    uint32_t (*get_file_length)(void *fh);
-    bool (*is_storage_available)(void);
-    uint8_t *(*get_screen_data)(void);
-    uint32_t *volume_ptr;
-    void (*set_framebuffer)(uint8_t *data, uint32_t max_size, uint32_t max_w, uint32_t max_h);
-    /* QSPI asset cache (P2): copies an SD file into QSPI flash at the given
-     * offset if not already cached (first-12-bytes checksum compare).
-     * Returns 0 on success/already-cached, nonzero on failure. */
-    int (*cache_file)(const char *sd_path, uint32_t flash_offset);
-    /* P3.3: display flip (appended — see firmware api.c). */
-    void (*flip)(void);
-    /* P3.3: watchdog feed (appended — see firmware api.c). */
-    void (*wdg_kick)(void);
-    /* P4 (b25): USB log ring drain (appended — see firmware api.c). */
-    void (*log_tick)(void);
-    /* P5 (b33): live input poll (appended — see firmware api.c). */
-    void (*input_tick)(void);
-    /* P5 (b39): system menu overlay (appended — see firmware api.c). */
-    void (*menu_toggle)(void);
-    void (*menu_tick)(void);
-    int (*menu_active)(void);
-    /* P6: game-PCM audio ring (appended — see firmware api.c). */
-    void (*pcm_push)(const int16_t *samples, int count);
-    int (*pcm_fill)(void);
-} blit_api_table_t;
-
-/* --- Firmware mutable data (matches APIData in api_private.hpp) --- */
-typedef struct {
-    uint16_t pad[2];
-    uint32_t buttons_state;
-    uint32_t buttons_pressed;
-    uint32_t buttons_released;
-    uint32_t buttons_hack_left;
-    uint32_t buttons_hack_right;
-    float vibration;
-    float joystick_x;
-    float joystick_y;
-    float tilt_x;
-    float tilt_y;
-    float tilt_z;
-    uint8_t LED_r, LED_g, LED_b, LED_a;
-    uint8_t pad2[32];
-    void (*message_received)(const uint8_t *data, uint16_t len);
-    uint8_t pad3[3];
-    bool tick_function_changed;
-    uint8_t pad4[3];
-} blit_api_data_t;
-
-/*
- * API base address 0x0000f800 (ITCM RAM)
- */
-#define API_TABLE ((blit_api_table_t *)0x0000f800)
-#define API_DATA  ((blit_api_data_t  *)0x0000f900)
-
 static blit_api_table_t *api;
 static blit_api_data_t  *api_data;
 
 static uint8_t  api_screen_mode = 0;
+static uint32_t input_last_state;
+static void sync_input(void);
 
 /* --- Global symbols provided by this file --- */
 
@@ -195,12 +129,13 @@ blit_file_t blit_file_open(const char *filename, int mode) {
     return f;
 }
 
-void blit_file_close(blit_file_t *file) {
-    if (api && api->close_file && file->fh) {
-        api->close_file(file->fh);
-        file->fh = NULL;
-    }
+bool blit_file_close_checked(blit_file_t *file) {
+    if (!file || !file->fh || !api || !api->close_file) return false;
+    int32_t result = api->close_file(file->fh);
+    file->fh = NULL; file->size = 0;
+    return result == 0;
 }
+void blit_file_close(blit_file_t *file) { (void)blit_file_close_checked(file); }
 
 int32_t blit_file_read(blit_file_t *file, uint32_t offset, uint32_t length, void *buffer) {
     if (!api || !api->read_file || !file->fh) return -1;
@@ -209,12 +144,14 @@ int32_t blit_file_read(blit_file_t *file, uint32_t offset, uint32_t length, void
 
 int32_t blit_file_write(blit_file_t *file, uint32_t offset, uint32_t length, const void *buffer) {
     if (!api || !api->write_file || !file->fh) return -1;
-    return api->write_file(file->fh, offset, length, (const char *)buffer);
+    int32_t written = api->write_file(file->fh, offset, length, (const char *)buffer);
+    if (written >= 0 && api->get_file_length) file->size = api->get_file_length(file->fh);
+    return written;
 }
 
 /* QSPI asset cache (P2) — see api.c api_cache_file for semantics. */
 int blit_cache_file(const char *sd_path, uint32_t flash_offset) {
-    if (!api || !api->cache_file) return -1;
+    if (!blit_api_extension_has(api, 0) || !api->cache_file) return -1;
     return api->cache_file(sd_path, flash_offset);
 }
 
@@ -222,14 +159,15 @@ int blit_cache_file(const char *sd_path, uint32_t flash_offset) {
  * app-manager loop would do this every frame, but SDLPoP blocks inside the
  * game's init() — the SDL present calls this instead. */
 void blit_display_flip(void) {
-    if (api && api->flip) api->flip();
+    blit_outputs_commit();
+    if (blit_api_extension_has(api, 0) && api->flip) api->flip();
 }
 
 /* P3.3: feed the firmware's independent watchdog. Called from the present
  * and image loads so a hang/crash resets the board after ~15s instead of
  * freezing it (the crash-log report then prints on the next boot). */
 void blit_watchdog_kick(void) {
-    if (api && api->wdg_kick) api->wdg_kick();
+    if (blit_api_extension_has(api, 0) && api->wdg_kick) api->wdg_kick();
 }
 
 /* P4 (b25): drain the firmware's USB CDC log ring. The firmware's main
@@ -238,7 +176,7 @@ void blit_watchdog_kick(void) {
  * (otherwise the 4 KB ring fills after the boot burst and all logs — incl.
  * the FPS reports — are dropped). */
 void blit_log_tick(void) {
-    if (api && api->log_tick) api->log_tick();
+    if (blit_api_extension_has(api, 0) && api->log_tick) api->log_tick();
 }
 
 /* P5 (b33): poll the buttons live. The firmware's main loop (which reads
@@ -247,85 +185,82 @@ void blit_log_tick(void) {
  * last poll and no input ever reaches the game. Called from the shim's
  * input poll (~60 Hz). */
 void blit_input_tick(void) {
-    if (api && api->input_tick) api->input_tick();
+    blit_outputs_commit();
+    if (blit_api_extension_has(api, 0) && api->input_tick) api->input_tick();
+    sync_input();
 }
 
 /* P5 (b39): the firmware's system menu overlay. Its update/render normally
  * run in the app-manager loop, which is blocked inside the game — the app
  * toggles it on HOME and ticks it from the present path. */
 void blit_menu_toggle(void) {
-    if (api && api->menu_toggle) api->menu_toggle();
+    if (blit_api_extension_has(api, 0) && api->menu_toggle) api->menu_toggle();
 }
 void blit_menu_tick(void) {
-    if (api && api->menu_tick) api->menu_tick();
+    if (blit_api_extension_has(api, 0) && api->menu_tick) api->menu_tick();
 }
 int blit_menu_active(void) {
-    return (api && api->menu_active) ? api->menu_active() : 0;
+    return (blit_api_extension_has(api, 0) && api->menu_active) ? api->menu_active() : 0;
 }
 
 /* P6: push game PCM into the firmware's 22050 Hz mono ring (SDLPoP's
  * audio callback is downsampled in the shim's SDL_AudioPump). */
 void blit_audio_pcm_push(const int16_t *samples, int count) {
-    if (api && api->pcm_push) api->pcm_push(samples, count);
+    if (blit_api_extension_has(api, 0) && api->pcm_push) api->pcm_push(samples, count);
 }
 int blit_audio_pcm_fill(void) {
-    return (api && api->pcm_fill) ? api->pcm_fill() : 0;
+    return (blit_api_extension_has(api, 0) && api->pcm_fill) ? api->pcm_fill() : 0;
 }
 
-/* --- Persistent Storage --- */
-
+/* --- Negotiated saves and output requests --- */
+bool blit_api_has_capability(uint32_t capability) {
+    return blit_api_extension_has(api, capability);
+}
+bool blit_set_save_identity(const char *identity) {
+    return blit_api_has_capability(BLIT_CAP_SAVES) && api->set_save_identity && api->set_save_identity(identity);
+}
 bool blit_save_data(const void *data, uint32_t size, int slot) {
-    (void)slot;
-    if (!api || !api->open_file || !api->write_file || !api->close_file) return false;
-    
-    void *fh = api->open_file("save.dat", 2); // 2 = Write
-    if (!fh) return false;
-    
-    int32_t written = api->write_file(fh, 0, size, (const char *)data);
-    api->close_file(fh);
-    
-    return (uint32_t)written == size;
+    return blit_api_has_capability(BLIT_CAP_SAVES) && api->save_data && api->save_data(data, size, slot);
 }
-
 bool blit_load_data(void *data, uint32_t size, int slot) {
-    (void)slot;
-    if (!api || !api->open_file || !api->read_file || !api->close_file) return false;
-
-    void *fh = api->open_file("save.dat", 1); // 1 = Read
-    if (!fh) return false;
-
-    int32_t read = api->read_file(fh, 0, size, (char *)data);
-    api->close_file(fh);
-
-    return (uint32_t)read == size;
+    return blit_api_has_capability(BLIT_CAP_SAVES) && api->load_data && api->load_data(data, size, slot);
 }
-
-/* --- Tick wrapper: syncs firmware input before calling game's update --- */
-
+bool blit_remove_save(int slot) {
+    return blit_api_has_capability(BLIT_CAP_SAVES) && api->remove_save && api->remove_save(slot);
+}
+bool blit_get_save_path(char *path, uint32_t length) {
+    return blit_api_has_capability(BLIT_CAP_SAVES) && api->get_save_path && api->get_save_path(path, length);
+}
+bool blit_outputs_commit(void) {
+    uint32_t rgba = blit_LED.r | ((uint32_t)blit_LED.g << 8) | ((uint32_t)blit_LED.b << 16) | ((uint32_t)blit_LED.a << 24);
+    return blit_api_has_capability(BLIT_CAP_OUTPUTS) && api->apply_outputs &&
+        api->apply_outputs(blit_vibration, blit_backlight, rgba);
+}
+static void sync_input(void) {
+    if (!api_data) return;
+    uint32_t state = api_data->buttons_state;
+    uint32_t changed = state ^ input_last_state;
+    blit_input.buttons.state = state;
+    blit_input.buttons.raw = state;
+    blit_input.buttons.pressed = changed & state;
+    blit_input.buttons.released = changed & input_last_state;
+    input_last_state = state;
+    blit_input.joystick.x = api_data->joystick_x;
+    blit_input.joystick.y = api_data->joystick_y;
+    blit_input.tilt.x = api_data->tilt_x;
+    blit_input.tilt.y = api_data->tilt_y;
+    blit_input.tilt.z = api_data->tilt_z;
+    /* Outputs belong to the app: input sync must not overwrite them. */
+}
 int tick_wrapper(uint32_t time) {
-    static uint32_t last_state = 0;
-    if (api_data) {
-        blit_input.buttons.state   = api_data->buttons_state;
-        
-        uint32_t changed = blit_input.buttons.state ^ last_state;
-        blit_input.buttons.pressed  = changed & blit_input.buttons.state;
-        blit_input.buttons.released = changed & last_state;
-        last_state = blit_input.buttons.state;
-
-        blit_input.joystick.x       = api_data->joystick_x; 
-        blit_input.joystick.y       = api_data->joystick_y;
-        blit_input.tilt.x          = api_data->tilt_x;
-        blit_input.tilt.y          = api_data->tilt_y;
-        blit_input.tilt.z          = api_data->tilt_z;
-        blit_input.vibration       = api_data->vibration;
-    }
-
+    sync_input();
     blit_update_timers(time);
     blit_update_tweens(time);
-
-    return update(time);
+    int result = update(time);
+    blit_outputs_commit();
+    if (result && api && api->exit) api->exit(result != 0);
+    return result;
 }
-
 
 /* --- Init bridge (called from startup_user.S do_init) --- */
 
@@ -348,10 +283,14 @@ bool c_do_init(void) {
     }
 
     memset(&blit_input, 0, sizeof(blit_input));
+    blit_input.backlight = 1.0f;
+    blit_input.LED.a = 255;
+    input_last_state = 0;
 
     blit_set_screen_mode(BLIT_SCREEN_MODE_LORES);
 
     init(0);
+    blit_outputs_commit();
     return true;
 }
 

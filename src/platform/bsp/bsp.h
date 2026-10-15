@@ -47,6 +47,8 @@ void bsp_watchdog_kick(void);
  */
 bool bsp_init(void);
 
+void bsp_sync_outputs(void);
+
 #ifdef __cplusplus
 }
 #endif

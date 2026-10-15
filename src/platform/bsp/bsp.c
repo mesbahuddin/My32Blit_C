@@ -23,6 +23,8 @@
 #include "core/quadspi.h"
 #include "usb_manager.h"
 #include "engine/input.h"
+#include "engine/menu_system.h"
+#include <math.h>
 #include "logger/logger.h"
 #include <string.h>
 
@@ -66,13 +68,20 @@ bsp_init(void)
  */
 void bsp_sync_outputs(void) {
     // 1. Sync Vibration (0.0 - 1.0 -> 0 - 255)
-    bsp_vibe_set((uint8_t)(blit_vibration * 255.0f));
+    float vibration = isfinite(blit_vibration) ? blit_vibration : 0.0f;
+    if (vibration < 0 || blit_menu_system_is_active()) vibration = 0;
+    if (vibration > 1) vibration = 1;
+    bsp_vibe_set((uint8_t)(vibration * 255.0f));
 
     // 2. Sync LED (blit_pen_t -> RGB)
     bsp_led_set_rgb(blit_LED.r, blit_LED.g, blit_LED.b);
 
     // 3. Sync Backlight (0.0 - 1.0 -> 0 - 255)
-    bsp_backlight_set((uint8_t)(blit_backlight * 255.0f));
+    float backlight = isfinite(blit_backlight) ? blit_backlight : 1.0f;
+    if (backlight < 0) backlight = 0;
+    if (backlight > 1) backlight = 1;
+    if (blit_menu_system_is_active()) backlight = 1;
+    bsp_backlight_set((uint8_t)(backlight * blit_menu_backlight_limit() * 255.0f));
 }
 
 /* Private functions ---------------------------------------------------------*/

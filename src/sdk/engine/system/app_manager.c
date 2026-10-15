@@ -2,6 +2,9 @@
 #include "engine.h"
 #include "profiler.h"
 #include "api.h"
+#include "save.h"
+#include "file.h"
+#include "audio/audio.h"
 #include "input.h"
 #include "menu_system.h"
 #include "power.h"
@@ -71,8 +74,19 @@ void blit_app_manager_init(void) {
     _last_app = NULL;
 }
 
+void blit_app_manager_prepare_exit(void) {
+    blit_file_close_all();
+    blit_audio_reset();
+    blit_vibration = 0.0f;
+    blit_backlight = 1.0f;
+    blit_LED = (blit_pen_t){0, 0, 0, 255};
+    bsp_sync_outputs();
+    blit_save_set_context(NULL);
+}
 void blit_app_manager_set_app(const blit_app_t *app) {
+    blit_app_manager_prepare_exit();
     _current_app = app;
+    blit_save_set_context(app ? app->id : NULL);
     if (_current_app && _current_app->init) {
         _current_app->init();
     }
@@ -128,6 +142,7 @@ void blit_app_manager_run(void) {
             } else if (!_home_longpress_triggered && (now - _home_press_start >= 1000)) {
                 _home_longpress_triggered = true;
                 LOG_INFO("APP", "HOME long-press: exiting to launcher");
+                blit_app_manager_prepare_exit();
                 HAL_Delay(50);
                 NVIC_SystemReset();
             }

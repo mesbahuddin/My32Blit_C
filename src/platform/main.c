@@ -105,6 +105,7 @@ main(void)
      * This overwrites only the selected app-cache sectors, not game assets. */
     LOG_INFO("TEST", "Installing %s at 0x%08lX", BLIT_TEST_APP_PATH, (unsigned long)BLIT_TEST_APP_OFFSET);
     if (flash_install_from_sd(BLIT_TEST_APP_PATH, BLIT_TEST_APP_OFFSET)) {
+        blit_app_set_source_path(BLIT_TEST_APP_PATH);
         blit_app_launch_from_flash(BLIT_TEST_APP_OFFSET);
         blit_app_manager_run();
     }

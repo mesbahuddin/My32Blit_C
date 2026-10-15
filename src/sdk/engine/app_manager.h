@@ -7,6 +7,8 @@
  * @brief Initialize the app manager
  */
 void blit_app_manager_init(void);
+/* Flush app handles, stop callbacks/PCM and neutralize outputs before reset. */
+void blit_app_manager_prepare_exit(void);
 
 /**
  * @brief Set the active application

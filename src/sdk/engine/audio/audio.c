@@ -55,6 +55,15 @@ static int16_t pcm_ring[PCM_RING_SIZE];
 static volatile uint32_t pcm_head = 0;   /* write (app) */
 static volatile uint32_t pcm_tail = 0;   /* read (ISR) */
 
+void blit_audio_reset(void) {
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    uint32_t volume = blit_audio_volume;
+    blit_audio_init();
+    blit_audio_volume = volume;
+    pcm_head = pcm_tail = 0;
+    if (!primask) __enable_irq();
+}
 void blit_audio_pcm_push(const int16_t *samples, int count) {
     if (!samples || count <= 0) return;
     uint32_t primask = __get_PRIMASK();

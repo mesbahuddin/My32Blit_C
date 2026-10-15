@@ -13,6 +13,7 @@
 
 #include "file.h"
 #include "app_manager.h"
+#include "save.h"
 #include "ff.h"
 #include "logger/logger.h"
 #include <string.h>
@@ -22,7 +23,8 @@
 
 /* --- Internal State --- */
 static FIL _file_pool[MAX_OPEN_FILES];            ///< Pre-allocated FatFS file objects
-static bool _file_in_use[MAX_OPEN_FILES] = {false}; ///< Usage tracking for the pool
+static bool _file_in_use[MAX_OPEN_FILES] = {false};
+static bool _file_append[MAX_OPEN_FILES]; ///< Usage tracking for the pool
 
 /**
  * @brief  Opens a file from the SD card.
@@ -50,11 +52,12 @@ blit_file_t blit_file_open(const char *filename, int mode) {
     // Map blit modes to FatFS modes
     BYTE ff_mode = 0;
     if (mode & BLIT_FILE_READ)  ff_mode |= FA_READ;
-    if (mode & BLIT_FILE_WRITE) ff_mode |= FA_WRITE | FA_CREATE_ALWAYS;
     if (mode & BLIT_FILE_APPEND) ff_mode |= FA_WRITE | FA_OPEN_APPEND;
+    else if (mode & BLIT_FILE_WRITE) ff_mode |= FA_WRITE | FA_CREATE_ALWAYS;
 
     if (f_open(&_file_pool[pool_idx], filename, ff_mode) == FR_OK) {
         _file_in_use[pool_idx] = true;
+        _file_append[pool_idx] = (mode & BLIT_FILE_APPEND) != 0;
         res.fh = &_file_pool[pool_idx];
         res.size = f_size(&_file_pool[pool_idx]);
     }
@@ -65,11 +68,10 @@ blit_file_t blit_file_open(const char *filename, int mode) {
 /**
  * @brief  Closes an open file and returns the handle to the pool.
  */
-void blit_file_close(blit_file_t *file) {
-    if (!file || !file->fh) return;
-
+bool blit_file_close_checked(blit_file_t *file) {
+    if (!file || !file->fh) return false;
     FIL *f = (FIL *)file->fh;
-    f_close(f);
+    bool ok = f_close(f) == FR_OK;
 
     // Release slot in pool
     for (int i = 0; i < MAX_OPEN_FILES; i++) {
@@ -81,6 +83,16 @@ void blit_file_close(blit_file_t *file) {
 
     file->fh = NULL;
     file->size = 0;
+    return ok;
+}
+void blit_file_close(blit_file_t *file) { (void)blit_file_close_checked(file); }
+void blit_file_close_all(void) {
+    for (unsigned i = 0; i < MAX_OPEN_FILES; ++i) {
+        if (_file_in_use[i]) {
+            blit_file_t file = {&_file_pool[i], 0};
+            if (!blit_file_close_checked(&file)) LOG_ERROR("FILE", "Close failed during app switch");
+        }
+    }
 }
 
 /**
@@ -112,6 +124,8 @@ int32_t blit_file_write(blit_file_t *file, uint32_t offset, uint32_t length, con
     if (!file || !file->fh) return -1;
 
     FIL *f = (FIL *)file->fh;
+    for (unsigned i = 0; i < MAX_OPEN_FILES; ++i)
+        if (&_file_pool[i] == f && _file_append[i]) { offset = f_size(f); break; }
     // Seek if needed
     if (f_tell(f) != offset) {
         if (f_lseek(f, offset) != FR_OK) return -1;
@@ -119,6 +133,7 @@ int32_t blit_file_write(blit_file_t *file, uint32_t offset, uint32_t length, con
 
     UINT bw;
     if (f_write(f, buffer, length, &bw) == FR_OK) {
+        file->size = f_size(f);
         return (int32_t)bw;
     }
 
@@ -191,10 +206,10 @@ bool blit_directory_exists(const char *path) {
 }
 
 bool blit_get_save_path(char *out_path, uint32_t max_len) {
-    const blit_app_t *app = blit_app_manager_get_app();
-    if (!app || !app->id) return false;
-    snprintf(out_path, max_len, "/save/%s/save.dat", app->id);
-    return true;
+    const char *identity = blit_save_current_identity();
+    if (!identity || !out_path || !max_len) return false;
+    int length = snprintf(out_path, max_len, "/save/%s", identity);
+    return length >= 0 && (uint32_t)length < max_len;
 }
 
 // --- In-memory file ---

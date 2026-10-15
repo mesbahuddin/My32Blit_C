@@ -26,6 +26,10 @@ blit_file_t blit_file_open(const char *filename, int mode);
  * @brief Close an open file
  */
 void blit_file_close(blit_file_t *file);
+bool blit_file_close_checked(blit_file_t *file);
+#ifndef BLIT_APP_BUILD
+void blit_file_close_all(void);
+#endif
 
 /**
  * @brief Read from a file

@@ -176,6 +176,7 @@ static void launcher_update(uint32_t time) {
             }
 
             if (flash_install_from_sd(path, 0)) {
+                blit_app_set_source_path(path);
                 blit_app_launch_from_flash(0);
             } else {
                 blit_app_manager_show_error_overlay("PACKAGE VERIFY/INSTALL FAILED", 3000);

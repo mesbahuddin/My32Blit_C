@@ -1,5 +1,7 @@
 #include "app_launcher.h"
 #include "flash_storage.h"
+#include "engine/crc32.h"
+#include <string.h>
 #include "app.h"
 #include "app_manager.h"
 #include "blit_executable.h"
@@ -14,6 +16,27 @@
 #define TAG "LAUNCHER"
 
 static blit_app_t _proxy_app;
+static char source_identity[24];
+void blit_app_set_source_path(const char *path) {
+    uint32_t crc = UINT32_MAX, fnv = 2166136261u;
+    if (!path || !*path) { source_identity[0] = 0; return; }
+    while (*path) {
+        uint8_t ch = (uint8_t)*path++;
+        if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+        if (ch == 92) ch = '/';
+        crc = blit_crc32_update(crc, &ch, 1);
+        fnv = (fnv ^ ch) * 16777619u;
+    }
+    crc = ~crc;
+    memcpy(source_identity, "legacy_", 7);
+    static const char hex[] = "0123456789abcdef";
+    for (unsigned i = 0; i < 8; ++i) {
+        source_identity[7 + i] = hex[(crc >> (28u - i * 4u)) & 15u];
+        source_identity[15 + i] = hex[(fnv >> (28u - i * 4u)) & 15u];
+    }
+    source_identity[23] = 0;
+}
+
 static const blit_game_header_t *_current_header = NULL;
 static uint32_t _current_offset = 0;
 
@@ -23,7 +46,12 @@ static void proxy_init(void) {
 
     if (_current_header && _current_header->init) {
         LOG_INFO(TAG, "Calling game init at %p with offset 0x%lx...", (void *)_current_header->init, _current_offset);
-        _current_header->init(_current_offset);
+        if (!_current_header->init(_current_offset)) {
+            LOG_ERROR(TAG, "Game initialization failed; returning to launcher");
+            blit_app_manager_prepare_exit();
+            NVIC_SystemReset();
+            return;
+        }
         LOG_INFO(TAG, "Game init returned.");
     }
 }
@@ -92,6 +120,7 @@ void blit_app_launch_from_flash(uint32_t flash_offset) {
     _current_offset = flash_offset;
 
     // 3. Setup proxy app
+    _proxy_app.id = source_identity[0] ? source_identity : NULL;
     _proxy_app.name = "QSPI Game";
     _proxy_app.init = proxy_init;
     _proxy_app.update = proxy_update;
