@@ -27,3 +27,4 @@ flowchart LR
 - [Optional memory/audio diagnostics](16_optional_memory_audio_diagnostics.md)
 - [Optional asset budget report](17_optional_asset_budget.md)
 - [Optional installer progress and failure screens](18_optional_installer_feedback.md)
+- [Feature 15: desktop simulator implementation plan](19_desktop_simulator_plan.md)

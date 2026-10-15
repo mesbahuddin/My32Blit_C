@@ -124,32 +124,36 @@ Gate: all 12 audit findings have a fix and evidence, or an explicit documented d
 
 ## Proposed feature backlog
 
+Select a feature by its index (for example, **5** for Save manager). Keep existing indices stable and append new proposals with new indices.
+
 These are proposals beyond closing the audit. Priority describes value for this workspace; effort is relative, not a calendar commitment.
 
-| Priority | Proposal | User/developer benefit | Dependency | Effort |
-|---|---|---|---|---|
-| Done (P2) | Package inspector/validator | Diagnose a bad `.blit` before copying it to SD | P2/P3; included in the core plan | Smallâ€“medium |
-| Done (host validated) | Minimal game generator alongside the playground | Start a small game without deleting five demo tabs; generate metadata/assets/build files consistently | P4/P5 | Smallâ€“medium |
-| Done (device accepted) | Memory and audio diagnostics page | Heap high-water mark, free/largest block, allocation failures, PCM fill/underruns, frame timings | P1/P4 | Medium |
-| Done (device accepted) | Installer progress and precise failure screens | See verification/erase/write progress and recover from failure without opaque resets | P3 | Medium |
-| Next | Save manager | Separate slots, timestamps, checksum status, backup/restore, and explicit legacy save import | P4 | Medium |
-| Done (host validated) | Asset budget report | See decoded RAM cost, flash cost, palette count, and compression ratio before building | P2/P5 | Smallâ€“medium |
-| Later | Safe unchanged-install shortcut | Reduce flash wear and startup delay through verified content identity | P3; prior shortcut was reverted after hardware failures | Medium |
-| Later | Runtime compatibility diagnostics | Explain missing API capabilities or incompatible package/device versions | P4/P5 | Smallâ€“medium |
-| Later | Game catalog improvements | Search/filter/favorites and last-played entries for larger SD libraries | P1/P4 | Medium |
-| Later | Screenshot correctness across screen modes | Capture RGB565 and palette games with correct colors | P2/P4 | Medium |
-| Later | Asset/resource lifetime helpers | Explicit owned/borrowed surfaces, cleanup helpers, and measured bounded caching | P1/P2 | Medium |
-| Later | Timekeeping and profiling improvements | Audit cycle-counter rollover, monotonic timing, and measurement overhead | P1/P4 | Medium |
-| Later | Audio tuning | Bounded ISR work, underrun recovery, and volume behavior based on measured device results | P1/P4 diagnostics | Mediumâ€“large |
-| Research | SD/live file deployment workflow | Inspect/validate/copy verified packages and optionally follow CDC logs from one host command | P2/P3/P5 | Mediumâ€“large |
-| Research | Shared simulator/test backend | Run selected SDK behavior on a desktop for faster game development | Stable P2/P4 interfaces | Large |
-| Research | Atomic multi-slot app updates | Preserve a known-good app during power interruption, with explicit flash partition tradeoffs | P3 and available flash budget | Large |
+| Index | Priority | Proposal | User/developer benefit | Dependency | Effort |
+|---|---|---|---|---|---|
+| 1 | Done (P2) | Package inspector/validator | Diagnose a bad `.blit` before copying it to SD | P2/P3; included in the core plan | Smallâ€“medium |
+| 2 | Done (host validated) | Minimal game generator alongside the playground | Start a small game without deleting five demo tabs; generate metadata/assets/build files consistently | P4/P5 | Smallâ€“medium |
+| 3 | Done (device accepted) | Memory and audio diagnostics page | Heap high-water mark, free/largest block, allocation failures, PCM fill/underruns, frame timings | P1/P4 | Medium |
+| 4 | Done (device accepted) | Installer progress and precise failure screens | See verification/erase/write progress and recover from failure without opaque resets | P3 | Medium |
+| 5 | Next | Save manager | Separate slots, timestamps, checksum status, backup/restore, and explicit legacy save import | P4 | Medium |
+| 6 | Done (host validated) | Asset budget report | See decoded RAM cost, flash cost, palette count, and compression ratio before building | P2/P5 | Smallâ€“medium |
+| 7 | Later | Safe unchanged-install shortcut | Reduce flash wear and startup delay through verified content identity | P3; prior shortcut was reverted after hardware failures | Medium |
+| 8 | Later | Runtime compatibility diagnostics | Explain missing API capabilities or incompatible package/device versions | P4/P5 | Smallâ€“medium |
+| 9 | Later | Game catalog improvements | Search/filter/favorites and last-played entries for larger SD libraries | P1/P4 | Medium |
+| 10 | Later | Screenshot correctness across screen modes | Capture RGB565 and palette games with correct colors | P2/P4 | Medium |
+| 11 | Later | Asset/resource lifetime helpers | Explicit owned/borrowed surfaces, cleanup helpers, and measured bounded caching | P1/P2 | Medium |
+| 12 | Later | Timekeeping and profiling improvements | Audit cycle-counter rollover, monotonic timing, and measurement overhead | P1/P4 | Medium |
+| 13 | Later | Audio tuning | Bounded ISR work, underrun recovery, and volume behavior based on measured device results | P1/P4 diagnostics | Mediumâ€“large |
+| 14 | Research | SD/live file deployment workflow | Inspect/validate/copy verified packages and optionally follow CDC logs from one host command | P2/P3/P5 | Mediumâ€“large |
+| 15 | Planned (implementation pending) | [Shared simulator/test backend](19_desktop_simulator_plan.md) | Run selected SDK behavior on a desktop for faster game development | Stable P2/P4 interfaces | Large |
+| 16 | Research | Atomic multi-slot app updates | Preserve a known-good app during power interruption, with explicit flash partition tradeoffs | P3 and available flash budget | Large |
 
 The recommended first optional bundle is the minimal game generator, diagnostics page, asset budget report, and installer progress. Avoid committing to a simulator, a new audio architecture, or multi-slot updates until the corrected interfaces and memory budgets are measured.
 
 ## Optional feature execution
 
 The user authorized optional feature work on 15 October 2026 after committing the P5 progress. Keep feature changes on `codex/32blit-hardening` and make separate implementation commits.
+
+Feature **15** now has a separate [detailed desktop simulator plan](19_desktop_simulator_plan.md), requested after the first optional bundle. Its stages **15.0–15.6** cover a dependency/portability spike, minimal Windows preview, host services, audio, replay/headless tests, consumer adoption and release. Implementation has not started. That plan proposes a dedicated `codex/32blit-simulator` branch at implementation start; the completed hardening work remains on this branch.
 
 1. **Minimal game generator: implemented and host validated.** Tools `blit_new.py` plus `templates/minimal` create a small movable-icon C game, bounded heap stubs, metadata, icon/asset manifest and configure/build presets. The CLI refuses existing destinations, validates package fields/identity and uses a configurable SDK path. See the [generator guide](../../My32Blit_C_Tools/docs/project_generator.md).
 2. **Memory/audio diagnostics: implemented, host validated and device accepted.** The sixth playground tab measures local/resident heap state, opt-in allocator failures, PCM queue events and frame timing. The append-only API 1.2 preserves the 1.1 prefix. All 82 strict checks and 35 consumer builds pass. Physical controls/counter reset and existing Doom/Prince compatibility pass on API 1.2, with clear fault registers; see [contracts and results](16_optional_memory_audio_diagnostics.md). Largest free block is explicitly unavailable through public newlib statistics. Implementation commits: SDK `1903336`, Tools `ec19f62`, Boilerplate `33ea1a2`.
