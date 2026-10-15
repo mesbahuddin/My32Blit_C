@@ -25,3 +25,4 @@ flowchart LR
 ```
 
 - [Optional memory/audio diagnostics](16_optional_memory_audio_diagnostics.md)
+- [Optional asset budget report](17_optional_asset_budget.md)

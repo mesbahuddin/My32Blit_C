@@ -133,7 +133,7 @@ These are proposals beyond closing the audit. Priority describes value for this 
 | Done (device accepted) | Memory and audio diagnostics page | Heap high-water mark, free/largest block, allocation failures, PCM fill/underruns, frame timings | P1/P4 | Medium |
 | Next | Installer progress and precise failure screens | See verification/erase/write progress and recover from failure without opaque resets | P3 | Medium |
 | Next | Save manager | Separate slots, timestamps, checksum status, backup/restore, and explicit legacy save import | P4 | Medium |
-| Next | Asset budget report | See decoded RAM cost, flash cost, palette count, and compression ratio before building | P2/P5 | Smallâ€“medium |
+| Done (host validated) | Asset budget report | See decoded RAM cost, flash cost, palette count, and compression ratio before building | P2/P5 | Smallâ€“medium |
 | Later | Safe unchanged-install shortcut | Reduce flash wear and startup delay through verified content identity | P3; prior shortcut was reverted after hardware failures | Medium |
 | Later | Runtime compatibility diagnostics | Explain missing API capabilities or incompatible package/device versions | P4/P5 | Smallâ€“medium |
 | Later | Game catalog improvements | Search/filter/favorites and last-played entries for larger SD libraries | P1/P4 | Medium |
@@ -153,7 +153,7 @@ The user authorized optional feature work on 15 October 2026 after committing th
 
 1. **Minimal game generator: implemented and host validated.** Tools `blit_new.py` plus `templates/minimal` create a small movable-icon C game, bounded heap stubs, metadata, icon/asset manifest and configure/build presets. The CLI refuses existing destinations, validates package fields/identity and uses a configurable SDK path. See the [generator guide](../../My32Blit_C_Tools/docs/project_generator.md).
 2. **Memory/audio diagnostics: implemented, host validated and device accepted.** The sixth playground tab measures local/resident heap state, opt-in allocator failures, PCM queue events and frame timing. The append-only API 1.2 preserves the 1.1 prefix. All 82 strict checks and 35 consumer builds pass. Physical controls/counter reset and existing Doom/Prince compatibility pass on API 1.2, with clear fault registers; see [contracts and results](16_optional_memory_audio_diagnostics.md). Largest free block is explicitly unavailable through public newlib statistics. Implementation commits: SDK `1903336`, Tools `ec19f62`, Boilerplate `33ea1a2`.
-3. **Asset budget report: queued.** Report encoded flash cost, decoded RAM cost and palette/compression information during builds.
+3. **Asset budget report: implemented and host validated.** YAML builds emit deterministic JSON with exact encoded payload sizes, sprite palettes/encoding/compression ratio and estimated loader allocations, with unknown costs explicit. All 85 strict tests and 35 consumers pass; see [acceptance and scope](17_optional_asset_budget.md).
 4. **Installer progress/error screens: queued.** Surface verification/erase/write stages and specific recovery information using the accepted storage contracts.
 
 Implementation commits: Tools `b035a3f` (generator/templates/tests/guide) and Boilerplate `3f4dd46` (generator reference). No firmware/runtime SDK change was required for this feature.
@@ -187,5 +187,5 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] P5 build/docs and core local release validation; unperformed CI dispatch and broader coverage remain explicit in the release matrix.
 - [x] Select the first optional bundle and implement/host-validate the minimal game generator.
 - [x] Memory/audio diagnostics: host/ARM gate, physical page/counter reset and existing-game compatibility accepted.
-- [ ] Asset budget report.
+- [x] Asset budget report: 85 strict checks, 35 consumers and incremental report dependencies accepted.
 - [ ] Installer progress and precise failure screens.

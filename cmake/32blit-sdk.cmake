@@ -133,9 +133,11 @@ function(blit_assets_yaml TARGET CONFIG_FILE)
     if(ARG_COMPRESS)
         set(compress_flag --compress)
     endif()
+    set(budget_report "${ARG_OUTPUT_DIR}/${TARGET}_asset_budget.json")
+    list(APPEND ASSET_OUTPUTS "${budget_report}")
     add_custom_command(OUTPUT ${ASSET_OUTPUTS}
         COMMAND "${PYTHON_EXEC}" "${TOOLS_DIR}/blit_assets.py"
-            --config "${CONFIG_FILE}" --output "${ARG_OUTPUT_DIR}" ${compress_flag}
+            --config "${CONFIG_FILE}" --output "${ARG_OUTPUT_DIR}" --report "${budget_report}" ${compress_flag}
         DEPENDS "${manifest}" ${ASSET_DEPENDS}
         COMMENT "Building assets for ${TARGET}"
         VERBATIM)
