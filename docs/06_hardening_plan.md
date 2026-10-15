@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P5 core acceptance complete. All 70 strict host/ARM checks pass; all 33 examples and Doom/Prince build/package and validate at three offsets. P5 device checks passed, including corrected game callbacks, playground saves/outputs/relaunch and final SD integrity. CI dispatch and broader example/game coverage remain explicitly outside the completed core gate. Optional work has started: the minimal game generator is implemented and the current strict gate passes 75 checks, including generated-project build/package/heap validation.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P5 core acceptance complete. All 70 strict host/ARM checks pass; all 33 examples and Doom/Prince build/package and validate at three offsets. P5 device checks passed, including corrected game callbacks, playground saves/outputs/relaunch and final SD integrity. CI dispatch and broader example/game coverage remain explicitly outside the completed core gate. Optional work has started: the minimal game generator is implemented and the current strict gate passes 82 checks, including generated-project and memory/audio diagnostic validation; the diagnostics device gate is pending.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -47,7 +47,7 @@ Workflow: [Phase 0 verification](../../My32Blit_C_Tools/docs/verification.md). R
 
 ## P1 â€” RAM ownership and startup correctness
 
-Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 75 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
+Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 82 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
 
 Repositories: SDK and Boilerplate. Audit items: 1, 2, 8.
 
@@ -152,7 +152,7 @@ The recommended first optional bundle is the minimal game generator, diagnostics
 The user authorized optional feature work on 15 October 2026 after committing the P5 progress. Keep feature changes on `codex/32blit-hardening` and make separate implementation commits.
 
 1. **Minimal game generator: implemented and host validated.** Tools `blit_new.py` plus `templates/minimal` create a small movable-icon C game, bounded heap stubs, metadata, icon/asset manifest and configure/build presets. The CLI refuses existing destinations, validates package fields/identity and uses a configurable SDK path. See the [generator guide](../../My32Blit_C_Tools/docs/project_generator.md).
-2. **Memory/audio diagnostics: next.** Measure heap usage/allocation failures, PCM fill/underruns and frame timing before adding tuning or architecture changes.
+2. **Memory/audio diagnostics: implemented and host validated; device acceptance pending.** The sixth playground tab measures local/resident heap state, opt-in allocator failures, PCM queue events and frame timing. The append-only API 1.2 preserves the 1.1 prefix. All 82 strict checks and 35 consumer builds pass; see [contracts and results](16_optional_memory_audio_diagnostics.md). Largest free block is explicitly unavailable through public newlib statistics. Implementation commits: SDK `1903336`, Tools `ec19f62`, Boilerplate `33ea1a2`.
 3. **Asset budget report: queued.** Report encoded flash cost, decoded RAM cost and palette/compression information during builds.
 4. **Installer progress/error screens: queued.** Surface verification/erase/write stages and specific recovery information using the accepted storage contracts.
 

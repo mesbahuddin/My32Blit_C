@@ -2,6 +2,8 @@
 
 15 October 2026. Status: implementation and host/ARM acceptance complete; dedicated device acceptance pending. The full strict run passes **82 checks** (zero skips/expected failures). All 33 examples plus Doom/Prince build/package and validate at 0/64/128 KiB. Reports: workspace `.audit-20261015/optional-diagnostics-release/20261015T152501782913Z/verification.json` and `.audit-20261015/optional-diagnostics-consumers/consumers.json`.
 
+Implementation combination: SDK `1903336`, Tools `ec19f62`, Boilerplate `33ea1a2`, all on `codex/32blit-hardening`.
+
 ## Playground page
 
 A sixth tab, **MEMORY / AUDIO**, shows:
