@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P3 core acceptance complete. P4 implementation and all 66 strict host/ARM checks pass; device save/output acceptance is pending. P5 remains open. Broader visual and game-budget observations are tracked separately.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P4 core acceptance complete. All 66 strict host/ARM checks pass; device save/output isolation, recovery and existing-game smoke checks pass. P5 remains open. Broader visual and game-budget observations are tracked separately.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -92,7 +92,7 @@ Gate: corrupt/truncated packages and invalid flash ranges are rejected without e
 
 ## P4 â€” Standalone API, saves, and output behavior
 
-Status: implementation and all 66 strict tests pass; paired device diagnostics are built. Hardware acceptance is pending. See [P4 API/save/output contracts](14_phase4_api_saves_outputs.md).
+Status: implementation, all 66 strict tests and core device acceptance pass. Paired A/B diagnostics verified isolated slots/relaunch, hardware outputs/exit cleanup and damaged-primary backup recovery; existing Doom/Prince smoke checks passed. The updated playground UI walkthrough and broader release validation remain in P5. See [P4 API/save/output contracts](14_phase4_api_saves_outputs.md).
 
 Repositories: SDK and Boilerplate; Tools may supply stable metadata identity. Audit items: 6, 7, 9.
 
@@ -168,6 +168,6 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] P1 core RAM ownership and startup acceptance, device diagnostic/relaunch and Prince allocator smoke checks.
 - [x] P2 asset/package and hardware offset acceptance; see docs/11_phase2_contracts.md for remaining broader validation observations.
 - [x] P3 installer/cache integrity, controlled hardware recovery, SD removal/reinsert acceptance and final cleanup.
-- [ ] P4 API/save/output fixes.
+- [x] P4 API/save/output fixes and core device acceptance.
 - [ ] P5 build/docs/release validation.
 - [ ] Select and implement optional features after the relevant gates.

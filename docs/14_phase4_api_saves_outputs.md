@@ -1,7 +1,7 @@
 # P4 API, saves and hardware outputs
 
-15 October 2026. Implementation and all 66 strict host/ARM checks pass. Device
-acceptance is pending. Changes are paired with the Tools verifier and playground.
+15 October 2026. Implementation, all 66 strict host/ARM checks and the core device
+acceptance checks pass. Changes are paired with the Tools verifier and playground.
 
 ## Shared ABI and compatibility
 
@@ -97,6 +97,37 @@ repeat launch establishes both records loaded. A cycles LED, B pulses vibration,
 X changes brightness, Y neutralizes outputs. Built artifacts are in workspace
 `.audit-20261015/p4-device-apps/`.
 
-Pending device gate: back up/deploy; run A, B and A again to verify independence
-and persistence; observe LED/rumble/backlight and cleanup on exit; inspect save
-envelopes/logs and corruption recovery; smoke-test existing Doom/Prince binaries.
+## Device acceptance
+
+The standard P4 firmware was flashed and verified with SHA256
+`63ADA0B5E2CB4FA54C211D8F95D92AA8D3397828914DBE42E81F0AF1A1D67BB8`.
+The live API advertised magic `31495041`, 192 bytes and capabilities 3.
+Firmware implementation: SDK `26b69df`; paired Tools `97a404f` and Boilerplate
+`13344c5`. Hardware evidence is under workspace `.audit-20261015/device-p4/`.
+
+- A first launch: PASS/0F, previous 00, visits 1/1. B first launch: the same
+  independent values. Returning to A: PASS/0F, previous 03, visits 2/2.
+  SWD verified the counters and identified the mapped A/B packages.
+- The user confirmed LED cycling, short vibration, half/full brightness and
+  output reset. Exiting with LED on and dimming active restored neutral outputs.
+- SD inspection validated every diagnostic envelope/header/payload CRC and
+  distinct identity/slot tags. Append logs contained two A batches and one B
+  batch, each exactly `A\nB\n`, before the recovery test.
+- After backing up both namespaces, one payload byte in A's slot-0 primary was
+  flipped while its valid backup was preserved. Relaunch returned PASS/0F,
+  previous 03, visits 2/3: slot 0 recovered backup visit 1 and incremented it,
+  while slot 1 advanced normally. SWD confirmed those values. Final SD inspection
+  verified repaired primary/backup CRCs and three A append batches.
+- Existing Doom and Prince packages were tested without rebuilding them. The
+  user confirmed Doom movement/release, firing and sound, plus Prince intro
+  music and gameplay/release. Doom's game counter advanced; Prince's released
+  buttons/joystick were neutral and its observed peak was 510792 bytes. Fault
+  registers CFSR/HFSR were zero during the diagnostic and game checks.
+- All 11 final file comparisons passed: calibration/cache records, the existing
+  calibration and global legacy saves, Doom/Prince packages and all four P4
+  deployments. Repaired diagnostic saves were archived and the SD safely ejected.
+
+This is a bounded acceptance run, not full-game coverage or a power-loss test.
+The dedicated A/B apps exercised the new save/output contracts on hardware;
+the rebuilt playground was deployed but its updated UI was not separately
+walked through in this run. P5 retains broader consumer/build/manual validation.
