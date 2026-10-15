@@ -23,3 +23,5 @@ flowchart LR
   Bridge --> Firmware[Resident firmware services]
   Firmware --> Hardware[Display / TIM6 DAC / inputs / outputs]
 ```
+
+- [Optional memory/audio diagnostics](16_optional_memory_audio_diagnostics.md)

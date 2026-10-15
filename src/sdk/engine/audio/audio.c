@@ -13,6 +13,7 @@
  */
 
 #include "audio.h"
+#include "engine/diagnostics.h"
 #include <math.h>
 #include <string.h>
 #ifndef BLIT_APP_BUILD
@@ -45,7 +46,7 @@ static uint32_t prng_xorshift_state = 0x32B71700;
 /* P6: game-PCM ring. The SDL shim pushes 22050 Hz mono 16-bit samples
  * (downsampled from SDLPoP's 44100 Hz stereo callback); the TIM6 ISR pops
  * one per blit_get_audio_frame(). Single producer (app context) / single
- * consumer (ISR) — no lock, just ordered volatile indices.
+ * consumer (ISR); the producer and diagnostic snapshot briefly mask IRQs.
  * FIRMWARE BUILD ONLY: the standalone app's own copy of this file would
  * clash with the api_bridge wrappers, so the ring lives here and the app
  * pushes through the API (api_pcm_push). */
@@ -54,6 +55,18 @@ static uint32_t prng_xorshift_state = 0x32B71700;
 static int16_t pcm_ring[PCM_RING_SIZE];
 static volatile uint32_t pcm_head = 0;   /* write (app) */
 static volatile uint32_t pcm_tail = 0;   /* read (ISR) */
+static uint32_t pcm_peak, pcm_pushed, pcm_consumed, pcm_dropped, pcm_empty_events;
+static bool pcm_started, pcm_starved;
+
+void blit_audio_get_diagnostics(blit_pcm_diagnostics_t *out) {
+    if (!out) return;
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    *out = (blit_pcm_diagnostics_t){PCM_RING_SIZE - 1,
+        (pcm_head - pcm_tail + PCM_RING_SIZE) % PCM_RING_SIZE,
+        pcm_peak, pcm_pushed, pcm_consumed, pcm_dropped, pcm_empty_events};
+    if (!primask) __enable_irq();
+}
 
 void blit_audio_reset(void) {
     uint32_t primask = __get_PRIMASK();
@@ -62,18 +75,27 @@ void blit_audio_reset(void) {
     blit_audio_init();
     blit_audio_volume = volume;
     pcm_head = pcm_tail = 0;
+    pcm_peak = pcm_pushed = pcm_consumed = pcm_dropped = pcm_empty_events = 0;
+    pcm_started = pcm_starved = false;
     if (!primask) __enable_irq();
 }
 void blit_audio_pcm_push(const int16_t *samples, int count) {
     if (!samples || count <= 0) return;
     uint32_t primask = __get_PRIMASK();
     __disable_irq();
+    int accepted = 0;
     for (int i = 0; i < count; i++) {
         uint32_t next = (pcm_head + 1) % PCM_RING_SIZE;
-        if (next == pcm_tail) break;   /* full — drop the oldest, keep newest */
+        if (next == pcm_tail) break;   /* full: discard the unqueued batch tail */
         pcm_ring[pcm_head] = samples[i];
         pcm_head = next;
+        ++accepted;
     }
+    pcm_pushed += (uint32_t)accepted;
+    pcm_dropped += (uint32_t)(count - accepted);
+    if (accepted) { pcm_started = true; pcm_starved = false; }
+    uint32_t fill = (pcm_head - pcm_tail + PCM_RING_SIZE) % PCM_RING_SIZE;
+    if (fill > pcm_peak) pcm_peak = fill;
     if (!primask) __enable_irq();
 }
 
@@ -187,6 +209,10 @@ uint16_t blit_get_audio_frame() {
     if (pcm_head != pcm_tail) {
         sample += (int32_t)pcm_ring[pcm_tail];
         pcm_tail = (pcm_tail + 1) % PCM_RING_SIZE;
+        ++pcm_consumed;
+    } else if (pcm_started && !pcm_starved) {
+        ++pcm_empty_events;
+        pcm_starved = true;
     }
 #endif
 

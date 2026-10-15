@@ -41,6 +41,12 @@
 static blit_api_table_t *api;
 static blit_api_data_t  *api_data;
 
+bool blit_get_runtime_diagnostics(blit_runtime_diagnostics_t *out, uint32_t bytes) {
+    if (!out || bytes < sizeof(*out) || !blit_api_diagnostics_available(api) || !api->get_diagnostics)
+        return false;
+    return api->get_diagnostics(out, bytes) && out->version == 1 && out->bytes == sizeof(*out);
+}
+
 static uint8_t  api_screen_mode = 0;
 static uint32_t input_last_state;
 static void sync_input(void);

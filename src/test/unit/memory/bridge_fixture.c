@@ -11,6 +11,11 @@ uint32_t bridge_open_calls, bridge_save_calls, bridge_load_calls, bridge_remove_
 uint32_t bridge_output_calls, bridge_exit_calls, bridge_last_slot, bridge_last_vibration, bridge_last_backlight, bridge_last_rgba;
 uint32_t bridge_update_result;
 uint8_t bridge_payload[8];
+uint32_t bridge_diagnostic_calls, bridge_diagnostic_buffer[20];
+static bool mock_diagnostics(blit_runtime_diagnostics_t *out,uint32_t bytes){
+    ++bridge_diagnostic_calls;if(bytes<sizeof(*out))return false;
+    memset(out,0,sizeof(*out));out->version=1;out->bytes=sizeof(*out);out->pcm.fill=123;return true;
+}
 void *memset(void *p,int v,size_t n){uint8_t *d=p;while(n--)*d++=(uint8_t)v;return p;}
 void *memcpy(void *p,const void *s,size_t n){uint8_t*d=p;const uint8_t*b=s;while(n--)*d++=*b++;return p;}
 static void *mock_open(const char *path,int mode){(void)path;(void)mode;++bridge_open_calls;return 0;}
@@ -34,7 +39,7 @@ extern bool c_do_init(void);
 extern int tick_wrapper(uint32_t time);
 uint32_t bridge_setup(uint32_t mode){
     memset(API_TABLE,0,sizeof(*API_TABLE));memset(API_DATA,0,sizeof(*API_DATA));
-    API_TABLE->version_major=mode==5?2:1;API_TABLE->version_minor=mode?1:0;
+    API_TABLE->version_major=mode==5?2:1;API_TABLE->version_minor=mode>=7?2:mode?1:0;
     API_TABLE->channels_ptr=channels;API_TABLE->volume_ptr=&volume;API_TABLE->get_screen_data=mock_screen;
     API_TABLE->open_file=mock_open;API_TABLE->exit=mock_exit;
     if(mode){
@@ -43,6 +48,9 @@ uint32_t bridge_setup(uint32_t mode){
         API_TABLE->capabilities=mode==4?0:BLIT_CAP_SAVES|BLIT_CAP_OUTPUTS;
         API_TABLE->set_save_identity=mock_identity;API_TABLE->save_data=mock_save;
         API_TABLE->load_data=mock_load;API_TABLE->remove_save=mock_remove;API_TABLE->apply_outputs=mock_outputs;
+        if(mode==6||mode==8)API_TABLE->table_bytes=192;
+        if(mode==7||mode==8)API_TABLE->capabilities|=BLIT_CAP_DIAGNOSTICS;
+        API_TABLE->get_diagnostics=mock_diagnostics;
     }else{
         /* Old table bytes beyond its prefix must never be used as pointers. */
         memset((uint8_t *)API_TABLE+116,0xa5,140);
@@ -58,6 +66,10 @@ uint32_t bridge_tick(uint32_t state){
     return (uint32_t)tick_wrapper(10);
 }
 uint32_t bridge_caps(uint32_t caps){return blit_api_has_capability(caps);}
+uint32_t bridge_diagnostics(uint32_t bytes){
+    memset(bridge_diagnostic_buffer,0xa5,sizeof(bridge_diagnostic_buffer));
+    return blit_get_runtime_diagnostics((blit_runtime_diagnostics_t*)bridge_diagnostic_buffer,bytes);
+}
 
 uint32_t bridge_optional_calls(void) {
     blit_display_flip();blit_watchdog_kick();blit_log_tick();blit_input_tick();

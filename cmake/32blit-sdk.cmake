@@ -41,6 +41,7 @@ function(blit_executable TARGET_NAME SOURCES METADATA_FILE)
         ${ENGINE_DIR}/services/timer.c
         ${ENGINE_DIR}/services/particle.c
         ${ENGINE_DIR}/core/input.c
+        ${ENGINE_DIR}/core/diagnostics.c
         ${SDK_DIR}/src/utils/logger/logger.c
     )
 
@@ -146,4 +147,11 @@ function(blit_assets_yaml TARGET CONFIG_FILE)
         endif()
     endforeach()
     target_include_directories(${TARGET} PRIVATE "${ARG_OUTPUT_DIR}")
+endfunction()
+
+# Opt in only for projects using the standard newlib allocator. Custom pool
+# wrappers (for example Prince) retain ownership of their own allocation path.
+function(blit_track_allocations TARGET)
+    target_sources(${TARGET} PRIVATE "${STANDALONE_DIR}/diagnostic_alloc.c")
+    target_link_options(${TARGET} PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=realloc)
 endfunction()

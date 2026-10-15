@@ -163,6 +163,7 @@ set(ENGINE_SOURCES
     ${PROJECT_SOURCE_DIR}/src/apps/launcher/app_launcher.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/system/app_manager.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/core/engine.c
+    ${PROJECT_SOURCE_DIR}/src/sdk/engine/core/diagnostics.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/core/api.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/services/timer.c
     ${PROJECT_SOURCE_DIR}/src/sdk/engine/services/tween.c

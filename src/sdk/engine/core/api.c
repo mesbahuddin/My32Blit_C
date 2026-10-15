@@ -207,7 +207,7 @@ void blit_api_init(void) {
     blit_api_table_t *table = API_TABLE;
     memset(table, 0, sizeof(blit_api_table_t));
     table->version_major = BLIT_API_VERSION_MAJOR;
-    table->version_minor = BLIT_API_EXTENSION_MINOR;
+    table->version_minor = BLIT_API_DIAGNOSTICS_MINOR;
     table->channels_ptr = blit_channels;
     table->volume_ptr = &blit_audio_volume;
     table->now = blit_now;
@@ -235,13 +235,14 @@ void blit_api_init(void) {
     table->pcm_fill = api_pcm_fill;
     table->extension_magic = BLIT_API_EXTENSION_MAGIC;
     table->table_bytes = sizeof(*table);
-    table->capabilities = BLIT_CAP_SAVES | BLIT_CAP_OUTPUTS;
+    table->capabilities = BLIT_CAP_SAVES | BLIT_CAP_OUTPUTS | BLIT_CAP_DIAGNOSTICS;
     table->set_save_identity = blit_set_save_identity;
     table->save_data = blit_save_data;
     table->load_data = blit_load_data;
     table->remove_save = blit_remove_save;
     table->apply_outputs = api_apply_outputs;
     table->get_save_path = blit_get_save_path;
+    table->get_diagnostics = blit_get_runtime_diagnostics;
 
     memset(API_DATA, 0, sizeof(blit_api_data_t));
 }

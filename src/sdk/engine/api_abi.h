@@ -3,11 +3,16 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "diagnostics.h"
 
 #define BLIT_API_EXTENSION_MINOR 1u
 #define BLIT_API_EXTENSION_MAGIC 0x31495041u /* API1 */
 #define BLIT_CAP_SAVES 1u
 #define BLIT_CAP_OUTPUTS 2u
+#define BLIT_CAP_DIAGNOSTICS 4u
+#define BLIT_API_CORE_TABLE_BYTES 192u
+#define BLIT_API_DIAGNOSTICS_TABLE_BYTES 196u
+#define BLIT_API_DIAGNOSTICS_MINOR 2u
 
 typedef struct {
     uint16_t version_major;
@@ -61,6 +66,7 @@ typedef struct {
     bool (*remove_save)(int slot);
     bool (*apply_outputs)(float vibration, float backlight, uint32_t rgba);
     bool (*get_save_path)(char *path, uint32_t length);
+    bool (*get_diagnostics)(blit_runtime_diagnostics_t *out, uint32_t bytes);
 } blit_api_table_t;
 
 typedef struct {
@@ -93,7 +99,8 @@ _Static_assert(offsetof(blit_api_table_t, open_file) == 80, "Legacy file offset"
 _Static_assert(offsetof(blit_api_table_t, cache_file) == 116, "Legacy cache offset");
 _Static_assert(offsetof(blit_api_table_t, pcm_fill) == 152, "Legacy final field offset");
 _Static_assert(offsetof(blit_api_table_t, extension_magic) == 156, "Legacy table prefix length");
-_Static_assert(sizeof(blit_api_table_t) == 192, "Extended table layout");
+_Static_assert(offsetof(blit_api_table_t, get_diagnostics) == 192, "Preserve API 1.1 prefix");
+_Static_assert(sizeof(blit_api_table_t) == BLIT_API_DIAGNOSTICS_TABLE_BYTES, "Extended table layout");
 _Static_assert(sizeof(blit_api_table_t) <= 256, "Table must precede API_DATA");
 _Static_assert(offsetof(blit_api_data_t, buttons_state) == 4, "Legacy input offset");
 _Static_assert(offsetof(blit_api_data_t, vibration) == 24, "Legacy vibration offset");
@@ -104,7 +111,14 @@ static inline bool blit_api_extension_has(const blit_api_table_t *table, uint32_
     /* Never inspect the appended fields of a 1.0 table. */
     return table && table->version_major == 1 && table->version_minor >= BLIT_API_EXTENSION_MINOR &&
         table->extension_magic == BLIT_API_EXTENSION_MAGIC &&
-        table->table_bytes >= sizeof(*table) && table->table_bytes <= 256 &&
-        (table->capabilities & capability) == capability;
+        table->table_bytes >= BLIT_API_CORE_TABLE_BYTES && table->table_bytes <= 256 &&
+        (table->capabilities & capability) == capability &&
+        (!(capability & BLIT_CAP_DIAGNOSTICS) ||
+         (table->version_minor >= BLIT_API_DIAGNOSTICS_MINOR && table->table_bytes >= BLIT_API_DIAGNOSTICS_TABLE_BYTES));
+}
+static inline bool blit_api_diagnostics_available(const blit_api_table_t *table) {
+    return blit_api_extension_has(table, BLIT_CAP_DIAGNOSTICS) &&
+        table->version_minor >= BLIT_API_DIAGNOSTICS_MINOR &&
+        table->table_bytes >= BLIT_API_DIAGNOSTICS_TABLE_BYTES;
 }
 #endif
