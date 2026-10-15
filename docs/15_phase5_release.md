@@ -8,17 +8,19 @@ These are independent repositories. Use matching commits rather than assuming a 
 
 | Repository | Implementation commit | Change |
 |---|---|---|
-| SDK | `705e4bc` | One asset helper; explicit package outputs; configurable Python/binutils; linker dependencies; CTest preset |
-| Tools | `0b27bc3`, `c806215` | Dependency manifests, recursive glob add/remove tracking including zero levels, incremental tests, consumer verifier, pinned runtime requirements, manual Windows CI |
+| SDK | `705e4bc`, `7f289e0` | One asset helper; explicit package outputs; configurable Python/binutils; linker dependencies; CTest preset; shared standalone callback declarations |
+| Tools | `0b27bc3`, `c806215`, `52447bf` | Dependency manifests, recursive glob add/remove tracking including zero levels, incremental tests, consumer verifier, pinned runtime requirements, manual Windows CI; negative callback compiler regression |
 | Boilerplate | `ab06e38`, `19dac44` | Standalone build preset; corrected Y log-button hints |
+| Doom consumer | `2c8c50a` (baseline `4ecef73`) | Match callback signatures and explicitly return continue status |
+| Prince consumer | `78d845c` (after `35f04bc`) | Match init/update signatures and explicitly return continue status |
 
-The documentation commits following these implementations restore source-checked manuals and record acceptance. Runtime behavior derives from this implementation combination. No unrelated example/game-port source change was needed.
+The documentation commits following these implementations restore source-checked manuals and record acceptance. Runtime behavior derives from this implementation combination. Device testing required the scoped Doom/Prince callback compatibility fixes below. Doom now also uses its own `codex/32blit-hardening` branch; existing untracked configuration files were preserved.
 
 ## Host evidence
 
-- Full strict gate: **69 tests passed**, zero skipped/expected failures. Final CTest run: `My32Blit_C/build/MinSizeRel/verification/20261015T140022298048Z/verification.json`; CTest `workspace-strict` passed in 52.73 seconds. Fresh firmware/template builds and intentional overflow/unsupported-relocation rejections are included.
+- Final strict gate after the callback fix: **70 tests passed**, zero skipped/expected failures. Report: workspace `.audit-20261015/p5-callback-release/20261015T142457474895Z/verification.json`. Fresh firmware/template builds and intentional overflow/unsupported-relocation rejections are included. The earlier 69-test CTest preset run passed in 52.73 seconds; it preceded the new callback regression.
 - Both SDK configure/build/test presets and Boilerplate configure/build preset were executed successfully on the verified Windows environment.
-- The maintained `verify_consumers.py` built **all 33 examples plus Doom and Prince**, producing **35 packages** and **105 valid offset checks** (0, 64 and 128 KiB). Report: workspace `.audit-20261015/p5-consumers-final/consumers.json`; per-project logs are alongside it.
+- The maintained `verify_consumers.py` built **all 33 examples plus Doom and Prince**, producing **35 packages** and **105 valid offset checks** (0, 64 and 128 KiB). Report: workspace `.audit-20261015/p5-callback-consumers/consumers.json`; per-project logs are alongside it.
 - Actual CMake/Ninja incremental fixtures verify edits to images, palettes, manifests and formatter code; recursive glob additions/removals at zero/nested levels; metadata-only package updates; missing output regeneration; paths with spaces; and a stable no-op build. Metadata/icon/splash edits leave ELF/BIN/assets unchanged.
 - No dependency versions were upgraded. Runtime requirements now pin the already verified versions; the full verification set additionally includes Unicorn.
 - Existing consumer/compiler warnings remain visible in logs, notably signedness, format specifiers and unused parameters. This is not a warning-free certification or a general game-port cleanup.
@@ -46,6 +48,14 @@ The manual CI workflow is limited to a provisioned self-hosted Windows `32blit` 
 
 The matrix closes the twelve targeted findings; it is not an exhaustive review of HAL/vendor code or every SDK function.
 
+## Callback compatibility defect found on device
+
+The first rebuilt Doom package returned to the launcher on both attempts. The prior device smoke used an older embedded bridge. Its rebuilt `void update(uint32_t)` supplied no integer result to the current bridge, which honors nonzero results as exit requests. Disassembly confirmed an early return leaving the incoming nonzero tick time in r0. Current fault registers were clear; this was an exit/reset path rather than evidence of a hard fault.
+
+Doom and Prince now use `void init(uint32_t)` and `int update(uint32_t)` with explicit zero continue returns. `engine/app_callbacks.h`, included by standalone `engine.h` and the bridge, makes conflicting legacy signatures a compile error. A new compiler regression accepts the valid definition and rejects void update/wrong init definitions. The actual bridge's zero/nonzero exit behavior remains covered by ARM tests. All 33 examples already used compatible callbacks and rebuilt successfully.
+
+The corrected packages have passed host validation; device redeployment/retest is pending. Failure screen/readings and USB capture are preserved in `.audit-20261015/device-p5/doom-failure-*` and `doom-retry-cdc.log`.
+
 ## P5 device acceptance
 
 Before deployment, 21 SD files were copied and hash-verified under workspace `.audit-20261015/device-p5/before/`, covering packages, saves, calibration/settings and root logs/data. Only `my_game.blit`, `doom.blit` and `pop.blit` were replaced, then read back byte-for-byte. Existing P1/P4 diagnostics remain available. Exact deployment hashes are in `device-p5/deployment.json`.
@@ -54,7 +64,7 @@ Before deployment, 21 SD files were copied and hash-verified under workspace `.a
 |---|---|
 | Playground tabs/resolution, synth audio, particle LED/rumble and brightness | User completed; no issue reported; SWD neutral controls and clear fault registers |
 | Playground independent slot values, append log, exit cleanup and relaunch | Pending |
-| Rebuilt Doom movement/release/firing/sound, advancing state and faults | Pending |
+| Rebuilt Doom movement/release/firing/sound, advancing state and faults | Initial package failed; callback fixed, redeployment/retest pending |
 | Rebuilt Prince intro music/gameplay/release, allocator peak and faults | Pending |
 | Final save CRCs, append contents, package/settings preservation | Pending |
 

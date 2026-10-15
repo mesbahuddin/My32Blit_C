@@ -4,7 +4,7 @@ Use `#include "engine/engine.h"`. This is a source-linked guide to the supported
 
 ## Entry points
 
-Standalone user code supplies `void init(uint32_t time)`, `int update(uint32_t time)` and `void render(uint32_t time)`. `update` returns zero to continue; a nonzero result requests exit. The game header's init pointer is the **bool-returning bridge** `c_do_init`, not the user `void init`. The firmware honors a false bridge initialization result. Built-in resident apps use `blit_app_t` conventions, which must not be confused with the standalone user interface.
+Standalone `engine.h` includes `app_callbacks.h` so incompatible callback definitions fail compilation. Legacy source declaring `void update` must migrate to `int update` and explicitly return zero to continue. Standalone user code supplies `void init(uint32_t time)`, `int update(uint32_t time)` and `void render(uint32_t time)`. `update` returns zero to continue; a nonzero result requests exit. The game header's init pointer is the **bool-returning bridge** `c_do_init`, not the user `void init`. The firmware honors a false bridge initialization result. Built-in resident apps use `blit_app_t` conventions, which must not be confused with the standalone user interface.
 
 Startup initializes ordinary/custom RAM, then the bridge checks API compatibility, creates `blit_fb`, synchronizes input and calls user init. `blit_now()` returns milliseconds; normal callbacks receive time. Blocking ports must poll/flip and service the watchdog through recognized API functions rather than bypassing lifecycle ownership.
 

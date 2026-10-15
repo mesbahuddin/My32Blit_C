@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P4 core acceptance complete. All 66 strict host/ARM checks pass; device save/output isolation, recovery and existing-game smoke checks pass. P5 implementation and its 69-test host/build gate now pass; the P5 device walkthrough is in progress. Broader visual and game-budget observations are tracked separately.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P4 core acceptance complete. All 66 strict host/ARM checks pass; device save/output isolation, recovery and existing-game smoke checks pass. P5 implementation and its 70-test host/build gate now pass; the P5 device walkthrough is in progress. Broader visual and game-budget observations are tracked separately.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -108,7 +108,7 @@ Gate: two games and two save slots retain independent data; incomplete/corrupt s
 
 ## P5 â€” Build consistency, docs, and release validation
 
-Status: build implementation, manuals, presets and all 69 strict checks pass. All 33 examples and both games build/package and validate at three offsets. Device acceptance is in progress; see [P5 release validation](15_phase5_release.md). CI is prepared for a verified Windows runner but has not been dispatched.
+Status: build implementation, manuals, presets and all 70 strict checks pass. All 33 examples and both games build/package and validate at three offsets. Device acceptance is in progress; see [P5 release validation](15_phase5_release.md). CI is prepared for a verified Windows runner but has not been dispatched.
 
 Repositories: all three. Audit item: 11; closes validation for all items.
 
