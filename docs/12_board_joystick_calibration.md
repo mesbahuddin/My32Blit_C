@@ -75,4 +75,9 @@ SWD confirmed the same calibration/CRC, zero released analog/button values and
 zero CFSR/HFSR while Prince was active. Persistence across reset is verified.
 Evidence: `device-p2/prince-calibration-reboot-serial.log` and
 `device-p2/prince-calibration-state.log` under `.audit-20261015/`.
-Rebuilt Prince music/gameplay acceptance remains pending.
+The user confirmed rebuilt Prince intro music, gameplay and LEFT/RIGHT release
+all work. Final SWD showed the same persisted calibration, released input zero,
+active Prince header and zero CFSR/HFSR. Its five zone bases included the correct
+D2 base `0x3000C000`; the observed allocator peak was 505396 bytes. This short
+session does not establish later-level or long-session memory bounds. Evidence:
+`.audit-20261015/device-p2/prince-gameplay-confirmed.log`.

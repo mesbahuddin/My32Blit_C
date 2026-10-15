@@ -125,7 +125,16 @@ The user confirmed joystick/D-pad movement and release work after calibration;
 live SWD showed neutral input and zero CFSR/HFSR. Calibration subsequently
 reloaded across reset and Prince installed with 2564 streamed relocations;
 SWD confirmed active Prince callbacks, neutral input and zero CFSR/HFSR.
-Doom sound confirmation and rebuilt Prince music/gameplay checks remain pending.
+The user confirmed rebuilt Prince intro music, gameplay and normal LEFT/RIGHT
+release. Final SWD again showed neutral input, correct D2 zone base
+`0x3000C000` and zero CFSR/HFSR (`prince-gameplay-confirmed.log`).
+
+P2 asset/package and nonzero-offset execution acceptance is complete. The device
+is left running Prince on normal launcher firmware with the board-calibration
+follow-up (SHA-256 and tests in docs/12). Remaining observations for later
+validation are the playground vector-tab text overlap, explicit Doom sound
+confirmation, and long-session/later-level game budgets. P3 cache/checksum
+integrity, P4 saves/outputs and P5 broader release validation remain open.
 
 The Tools `blit.py inspect`/`validate` commands inspect lengths, pointers,
 relocations, metadata, sprite streams, checksum and a requested install offset

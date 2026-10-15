@@ -47,7 +47,7 @@ Workflow: [Phase 0 verification](../../My32Blit_C_Tools/docs/verification.md). R
 
 ## P1 — RAM ownership and startup correctness
 
-Status: implementation and host validation complete; device checks and Prince allocator adaptation pending. See [Phase 1 memory results](09_phase1_memory.md). The full run has 18 tests, 14 passing and four expected P2 failures, plus two successful negative linker checks.
+Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 39 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
 
 Repositories: SDK and Boilerplate. Audit items: 1, 2, 8.
 
@@ -161,8 +161,8 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] Record audit evidence and fresh build results.
 - [x] Write phased plan and feature proposals.
 - [x] P0 maintained regression/build workflow, including committed clean-source export validation.
-- [ ] P1 RAM ownership and startup acceptance (code/CPU/build checks complete; hardware/Prince compatibility pending).
-- [ ] P2 hardware acceptance (code/strict host checks complete; see docs/11_phase2_contracts.md).
+- [x] P1 core RAM ownership and startup acceptance, device diagnostic/relaunch and Prince allocator smoke checks.
+- [x] P2 asset/package and hardware offset acceptance; see docs/11_phase2_contracts.md for remaining broader validation observations.
 - [ ] P3 installer/cache integrity fixes.
 - [ ] P4 API/save/output fixes.
 - [ ] P5 build/docs/release validation.
