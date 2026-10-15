@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P3 core acceptance complete. P3 has 52 strict host/ARM tests, both games tested on first/repeat cache launches, nine controlled hardware recovery checks, physical SD removal/reinsert acceptance and final fixture cleanup. P4 and P5 remain open; broader visual and game-budget observations are tracked separately.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P3 core acceptance complete. P4 implementation and all 66 strict host/ARM checks pass; device save/output acceptance is pending. P5 remains open. Broader visual and game-budget observations are tracked separately.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -91,6 +91,8 @@ Repository: SDK; Tools supplies validation/checksum fixtures. Audit items: 4, 5.
 Gate: corrupt/truncated packages and invalid flash ranges are rejected without erasure; simulated I/O failures never produce a successful install/cache record; content changes with unchanged headers force recaching. Hardware tests cover first install, repeat install, changed assets, SD removal/read failure, and recovery after a partial write.
 
 ## P4 â€” Standalone API, saves, and output behavior
+
+Status: implementation and all 66 strict tests pass; paired device diagnostics are built. Hardware acceptance is pending. See [P4 API/save/output contracts](14_phase4_api_saves_outputs.md).
 
 Repositories: SDK and Boilerplate; Tools may supply stable metadata identity. Audit items: 6, 7, 9.
 
