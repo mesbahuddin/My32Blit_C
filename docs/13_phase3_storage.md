@@ -117,3 +117,12 @@ the captured attempts at that point still selected the intentional corrupt
 fixture, and selecting the diagnostic produced PASS.
 The cache refresh/repeat-launch and recovery device checks remain pending.
 These observations are not a power-loss recovery test.
+
+The first Doom launch refreshed and verified its 4196020-byte WAD at offset
+`0x00800000`, CRC32 `162B696A`, then installed the 475404-byte game image with
+2500 relocations. The cache refresh/verification took about 13.6 seconds after
+source preflight. The user reported the game running; SWD showed active Doom
+callbacks, gameplay counters, neutral released input and zero CFSR/HFSR.
+Evidence: `doom-first-cache-serial.log` and `doom-first-gameplay-state.log`.
+Repeat-cache, explicit control/audio confirmation, Prince and recovery checks
+remain pending.
