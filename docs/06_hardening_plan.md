@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P5 core acceptance complete. All 70 strict host/ARM checks pass; all 33 examples and Doom/Prince build/package and validate at three offsets. P5 device checks passed, including corrected game callbacks, playground saves/outputs/relaunch and final SD integrity. CI dispatch, broader example/game coverage and optional features remain explicitly outside the completed core gate.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P5 core acceptance complete. All 70 strict host/ARM checks pass; all 33 examples and Doom/Prince build/package and validate at three offsets. P5 device checks passed, including corrected game callbacks, playground saves/outputs/relaunch and final SD integrity. CI dispatch and broader example/game coverage remain explicitly outside the completed core gate. Optional work has started: the minimal game generator is implemented and the current strict gate passes 75 checks, including generated-project build/package/heap validation.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -47,7 +47,7 @@ Workflow: [Phase 0 verification](../../My32Blit_C_Tools/docs/verification.md). R
 
 ## P1 â€” RAM ownership and startup correctness
 
-Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 70 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
+Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 75 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
 
 Repositories: SDK and Boilerplate. Audit items: 1, 2, 8.
 
@@ -128,8 +128,8 @@ These are proposals beyond closing the audit. Priority describes value for this 
 
 | Priority | Proposal | User/developer benefit | Dependency | Effort |
 |---|---|---|---|---|
-| Next | Package inspector/validator | Diagnose a bad `.blit` before copying it to SD | P2/P3; included in the core plan | Smallâ€“medium |
-| Next | Minimal game generator alongside the playground | Start a small game without deleting five demo tabs; generate metadata/assets/build files consistently | P4/P5 | Smallâ€“medium |
+| Done (P2) | Package inspector/validator | Diagnose a bad `.blit` before copying it to SD | P2/P3; included in the core plan | Smallâ€“medium |
+| Done (host validated) | Minimal game generator alongside the playground | Start a small game without deleting five demo tabs; generate metadata/assets/build files consistently | P4/P5 | Smallâ€“medium |
 | Next | Memory and audio diagnostics page | Heap high-water mark, free/largest block, allocation failures, PCM fill/underruns, frame timings | P1/P4 | Medium |
 | Next | Installer progress and precise failure screens | See verification/erase/write progress and recover from failure without opaque resets | P3 | Medium |
 | Next | Save manager | Separate slots, timestamps, checksum status, backup/restore, and explicit legacy save import | P4 | Medium |
@@ -146,6 +146,19 @@ These are proposals beyond closing the audit. Priority describes value for this 
 | Research | Atomic multi-slot app updates | Preserve a known-good app during power interruption, with explicit flash partition tradeoffs | P3 and available flash budget | Large |
 
 The recommended first optional bundle is the minimal game generator, diagnostics page, asset budget report, and installer progress. Avoid committing to a simulator, a new audio architecture, or multi-slot updates until the corrected interfaces and memory budgets are measured.
+
+## Optional feature execution
+
+The user authorized optional feature work on 15 October 2026 after committing the P5 progress. Keep feature changes on `codex/32blit-hardening` and make separate implementation commits.
+
+1. **Minimal game generator: implemented and host validated.** Tools `blit_new.py` plus `templates/minimal` create a small movable-icon C game, bounded heap stubs, metadata, icon/asset manifest and configure/build presets. The CLI refuses existing destinations, validates package fields/identity and uses a configurable SDK path. See the [generator guide](../../My32Blit_C_Tools/docs/project_generator.md).
+2. **Memory/audio diagnostics: next.** Measure heap usage/allocation failures, PCM fill/underruns and frame timing before adding tuning or architecture changes.
+3. **Asset budget report: queued.** Report encoded flash cost, decoded RAM cost and palette/compression information during builds.
+4. **Installer progress/error screens: queued.** Surface verification/erase/write stages and specific recovery information using the accepted storage contracts.
+
+Implementation commits: Tools `b035a3f` (generator/templates/tests/guide) and Boilerplate `3f4dd46` (generator reference). No firmware/runtime SDK change was required for this feature.
+
+The first optional feature passes the full **75-test strict gate**, with no skipped/expected failures. Five added checks cover CLI/metadata/path handling, refusal to overwrite, invalid-input failure before project creation, a generated project's actual CMake preset build and package validation at 0/64/128 KiB, and execution of its generated `_sbrk` through grow/shrink/overflow limits. Report: workspace `.audit-20261015/optional-generator-release/20261015T150022893585Z/verification.json`; generated build/logs are alongside it. This new starter has not been flashed or run on the physical handheld; earlier P5 hardware evidence applies to the playground and corrected games.
 
 ## Suggested commit groups and coordination
 
@@ -172,4 +185,7 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] P3 installer/cache integrity, controlled hardware recovery, SD removal/reinsert acceptance and final cleanup.
 - [x] P4 API/save/output fixes and core device acceptance.
 - [x] P5 build/docs and core local release validation; unperformed CI dispatch and broader coverage remain explicit in the release matrix.
-- [ ] Select and implement optional features after the relevant gates.
+- [x] Select the first optional bundle and implement/host-validate the minimal game generator.
+- [ ] Memory/audio diagnostics.
+- [ ] Asset budget report.
+- [ ] Installer progress and precise failure screens.
