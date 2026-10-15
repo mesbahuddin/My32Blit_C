@@ -109,5 +109,11 @@ CDC confirmed the board calibration loaded, followed by selecting the bad
 package and reporting an image checksum mismatch/installation failure. SWD then
 showed the launcher still active and CFSR/HFSR zero. Evidence:
 `corrupt-package-serial.log` and `launcher-state.log` in that audit directory.
-User confirmation of the visible rejection screen and the remaining device
-checks are pending. This observation is not a power-loss recovery test.
+The user confirmed the visible rejection-screen check. The rebuilt memory
+diagnostic subsequently passed: user confirmation plus SWD mask `0x7F`, frame
+count 1015, active app header at `0x90000000`, and zero CFSR/HFSR. Evidence:
+`diagnostic-pass-state.log`. The earlier reported failure was not reproduced;
+the captured attempts at that point still selected the intentional corrupt
+fixture, and selecting the diagnostic produced PASS.
+The cache refresh/repeat-launch and recovery device checks remain pending.
+These observations are not a power-loss recovery test.
