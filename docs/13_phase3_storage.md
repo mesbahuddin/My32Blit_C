@@ -126,3 +126,11 @@ callbacks, gameplay counters, neutral released input and zero CFSR/HFSR.
 Evidence: `doom-first-cache-serial.log` and `doom-first-gameplay-state.log`.
 Repeat-cache, explicit control/audio confirmation, Prince and recovery checks
 remain pending.
+
+The second Doom launch reported `Verified cache hit` for all 4196020 bytes;
+source/flash verification took about 2.6 seconds after package preflight, with
+no cache-refresh log. The user confirmed movement, firing and sound all work.
+SWD again showed active gameplay, neutral released input and zero CFSR/HFSR.
+Evidence: `doom-repeat-cache-serial.log` and `doom-repeat-gameplay-state.log`.
+Doom first/repeat launch acceptance is complete; Prince and recovery device
+checks remain pending.
