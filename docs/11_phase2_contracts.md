@@ -91,8 +91,30 @@ The firmware has an opt-in hardware-test configuration:
 `131072`. It installs/launches that file automatically at boot. Default builds
 leave the path empty and use the normal launcher. The test overwrites selected
 app-cache sectors; SD packages and QSPI asset regions at 8/16 MiB are preserved.
-Restore standard firmware after testing. Hardware artifacts are prepared in
-`.audit-20261014/p2-device/`; physical tests remain pending.
+Restore standard firmware after testing. Hardware test builds are in
+`.audit-20261014/p2-device/`.
+
+Hardware checks on 2026-10-15 installed the fresh playground from SD at both
+64 KiB and 128 KiB. SWD confirmed active headers at `0x90010000` and
+`0x90020000`, relocated callback and sprite palette/function pointers, decoded
+owned pixel buffers in app AXI RAM, advancing ticks/frame counters, about
+58 FPS, and zero CFSR/HFSR. Framebuffer captures show the vector and audio tabs.
+The vector tab has overlapping text; layout across both resolutions remains
+a separate visual check, not a clean visual acceptance result.
+
+Standard launcher firmware was then restored with successful flash verification;
+its SHA-256 is
+`E0D512349C9CA26551A137FB36E842E7DE3E518F258C44914F74C9426E8525A5`.
+The launcher framebuffer and clear fault registers were checked after restoration.
+Fresh playground, Doom, and Prince packages were copied to `/games` with matching
+SHA-256 hashes. Prior Doom/Prince packages were backed up; game assets and saves
+were preserved. Evidence, captures, flash logs and package hashes are in workspace
+`.audit-20261015/device-p2/` (`deployment.json`). CDC logs also confirm normal
+launcher installation of the 57392-byte playground image with 226 streamed
+relocations at offset zero, successful init/render, and switching to 320x240.
+SWD confirmed the active app header at `0x90000000` and clear fault registers.
+User confirmation of visual behavior/relaunch and rebuilt Doom/Prince gameplay
+checks remain pending.
 
 The Tools `blit.py inspect`/`validate` commands inspect lengths, pointers,
 relocations, metadata, sprite streams, checksum and a requested install offset
