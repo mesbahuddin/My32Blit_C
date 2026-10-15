@@ -1,6 +1,6 @@
 # 32Blit C hardening and improvement plan
 
-Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P4 core acceptance complete. All 66 strict host/ARM checks pass; device save/output isolation, recovery and existing-game smoke checks pass. P5 implementation and its 70-test host/build gate now pass; the P5 device walkthrough is in progress. Broader visual and game-budget observations are tracked separately.
+Prepared: 12 October 2026. Updated: 15 October 2026. Status: P0 through P5 core acceptance complete. All 70 strict host/ARM checks pass; all 33 examples and Doom/Prince build/package and validate at three offsets. P5 device checks passed, including corrected game callbacks, playground saves/outputs/relaunch and final SD integrity. CI dispatch, broader example/game coverage and optional features remain explicitly outside the completed core gate.
 
 Scope: My32Blit_C, My32Blit_C_Tools, and My32Blit_C_Boilerplate. The other examples and game ports are compatibility consumers, not primary implementation targets. The starting point is the audit saved at workspace `.audit-20261012/AUDIT.md`.
 
@@ -47,7 +47,7 @@ Workflow: [Phase 0 verification](../../My32Blit_C_Tools/docs/verification.md). R
 
 ## P1 â€” RAM ownership and startup correctness
 
-Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 39 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
+Status: core memory/startup, device launch/relaunch and Prince allocator compatibility smoke checks passed. See [Phase 1 memory results](09_phase1_memory.md) and [P2 device results](11_phase2_contracts.md). The latest maintained strict run passes all 70 tests; the earlier expected P2 failures are resolved. Later-level game working-set budgets remain separate compatibility work.
 
 Repositories: SDK and Boilerplate. Audit items: 1, 2, 8.
 
@@ -108,7 +108,7 @@ Gate: two games and two save slots retain independent data; incomplete/corrupt s
 
 ## P5 â€” Build consistency, docs, and release validation
 
-Status: build implementation, manuals, presets and all 70 strict checks pass. All 33 examples and both games build/package and validate at three offsets. Device acceptance is in progress; see [P5 release validation](15_phase5_release.md). CI is prepared for a verified Windows runner but has not been dispatched.
+Status: core implementation and acceptance complete. Build integration, manuals, presets and all 70 strict checks pass. All 33 examples and both games build/package and validate at three offsets. Corrected Doom/Prince device smoke and playground save/output/relaunch/final-integrity checks pass; see [P5 release validation](15_phase5_release.md). CI is prepared for a verified Windows runner but has not been dispatched.
 
 Repositories: all three. Audit item: 11; closes validation for all items.
 
@@ -171,5 +171,5 @@ Each implementation commit should state the concrete trigger, changed behavior, 
 - [x] P2 asset/package and hardware offset acceptance; see docs/11_phase2_contracts.md for remaining broader validation observations.
 - [x] P3 installer/cache integrity, controlled hardware recovery, SD removal/reinsert acceptance and final cleanup.
 - [x] P4 API/save/output fixes and core device acceptance.
-- [ ] P5 build/docs/release validation.
+- [x] P5 build/docs and core local release validation; unperformed CI dispatch and broader coverage remain explicit in the release matrix.
 - [ ] Select and implement optional features after the relevant gates.

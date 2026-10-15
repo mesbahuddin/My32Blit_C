@@ -1,6 +1,6 @@
 # P5 build consistency and local release validation
 
-15 October 2026. Status: host/build acceptance complete; P5 device acceptance in progress. All changes remain on `codex/32blit-hardening`. Nothing has been pushed or published.
+15 October 2026. Status: P5 core implementation, host/build gate and device acceptance complete. All changes remain on `codex/32blit-hardening`. Nothing has been pushed or published.
 
 ## Implementation combination
 
@@ -58,15 +58,29 @@ The corrected packages passed host validation, were copied/readback-verified on 
 
 ## P5 device acceptance
 
-Before deployment, 21 SD files were copied and hash-verified under workspace `.audit-20261015/device-p5/before/`, covering packages, saves, calibration/settings and root logs/data. Only `my_game.blit`, `doom.blit` and `pop.blit` were replaced, then read back byte-for-byte. Existing P1/P4 diagnostics remain available. Exact deployment hashes are in `device-p5/deployment.json`.
+Before deployment, 21 SD files were copied and hash-verified under workspace `.audit-20261015/device-p5/before/`, covering packages, saves, calibration/settings and root logs/data. Only `my_game.blit`, `doom.blit` and `pop.blit` were replaced, then read back byte-for-byte. Existing P1/P4 diagnostics remain available. Initial deployment hashes are in `device-p5/deployment.json`; the corrected Doom/Prince hashes are in `device-p5/callback-deployment.json`.
 
 | Check | Result |
 |---|---|
 | Playground tabs/resolution, synth audio, particle LED/rumble and brightness | User completed; no issue reported; SWD neutral controls and clear fault registers |
-| Playground independent slot values, append log, exit cleanup and relaunch | Slot 0 reload 1100 confirmed by SWD; both CRC-valid slots currently contain 1100; distinct slot-1 value/relaunch check pending. Appended log preserves original prefix |
+| Playground independent slot values, append log, exit cleanup and relaunch | User checked save/load/relaunch and exit cleanup; final SD records are slot 0 = 1100 and slot 1 = 1200. Saving slot 0 left slot 1 byte-for-byte unchanged. Appended log preserves original content |
 | Rebuilt Doom gameplay smoke | Initial callback mismatch fixed; corrected package runs without issues per user report |
 | Rebuilt Prince gameplay smoke | Corrected package runs without issues per user report; P5 allocator peak not sampled |
-| Final save CRCs, append contents, package/settings preservation | Pending |
+| Final save CRCs, append contents, package/settings preservation | All 10 primary/backup save records have valid header/payload CRCs; all 22 integrity checks match; original 37 log bytes preserved with 106 bytes appended |
+
+Final evidence is in workspace `.audit-20261015/device-p5/final-sd-after-slot0-check.json`, with a copied SD snapshot in `final-sd-after-slot0/`. The 22 matching comparisons cover preserved legacy saves, P4 diagnostics/logs, calibration/settings, the three deployed packages, Doom WAD and Prince blob. No test corruption remains. The existing P1/P4 diagnostic packages were retained.
+
+The save walkthrough initially produced equal values in both slots. A framebuffer capture showed slot 0/value 1200 while the user reported reloading slot 1; raw AXI variable snapshots were inconsistent with the display and were not used as final numeric evidence. The final controlled action changed only slot 0 to 1100. Direct SD inspection then verified distinct values, all CRCs, and the unchanged complete slot-1 record, resolving the remaining isolation gate without inferring correctness from the earlier ambiguous screen reports.
+
+Corrected deployed packages:
+
+| Package | Bytes | SHA256 |
+|---|---|---|
+| `my_game.blit` | 60452 | `8BA672CCB9D271EAB3FB7AD83B586AFCE3A7AFE7253429C8E387C254320B8D29` |
+| `doom.blit` | 499257 | `39F4251CC8DF3D18CC8C0436DAFCE088A3D33E9627A1AC88E2FB9D8F10321D13` |
+| `pop.blit` | 479097 | `16183E53E0841006E72C40BA7D219FBC0B0E6590932DA6AA40AF59C849CF96ED` |
+
+The SD is safely ejected after acceptance. The unchanged standard P4/P5 firmware remains installed. This is a local accepted implementation combination; CI dispatch and publishing have not occurred.
 
 ## Limits and follow-up proposals
 
@@ -74,4 +88,4 @@ The 33 examples have build/package coverage, not individual hardware acceptance.
 
 The app linker currently emits `.itcm*` code in QSPI and leaves the ITCM copy range empty; annotations alone do not prove ITCM execution. Re-enabling RAM-resident code needs separate startup/relocation validation. The optional-feature backlog in the hardening plan remains proposed, not implemented by P5.
 
-After the device gate, useful next features are a minimal game generator, memory/audio diagnostics, asset budget reporting and clearer installer progress. Select them separately; this phase prepares a local release for review and does not publish it.
+With the core gate complete, useful next features are a minimal game generator, memory/audio diagnostics, asset budget reporting and clearer installer progress. Select them separately; this phase prepares a local release for review and does not publish it.
