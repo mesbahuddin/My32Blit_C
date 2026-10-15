@@ -148,17 +148,17 @@ extern QSPI_HandleTypeDef hqspi;
 #define QSPI_OK     HAL_OK
 /* USER CODE END Private defines */
 
-void MX_QUADSPI_Init(void);
+HAL_StatusTypeDef MX_QUADSPI_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 int qspi_init(void);
 HAL_StatusTypeDef qspi_sector_erase(uint32_t BlockAddress);
 HAL_StatusTypeDef qspi_write_buffer(size_t offset, const uint8_t* buffer, size_t length);
-HAL_StatusTypeDef qspi_read_buffer(size_t address, const uint8_t* buffer, size_t length);
+HAL_StatusTypeDef qspi_read_buffer(size_t address, uint8_t* buffer, size_t length);
 HAL_StatusTypeDef qspi_enable_memorymapped_mode(void);
 int is_qspi_memorymapped(void);
-void qspi_disable_memorymapped_mode(void);
-void QSPI_WriteEnable(QSPI_HandleTypeDef *hqspi);
+HAL_StatusTypeDef qspi_disable_memorymapped_mode(void);
+HAL_StatusTypeDef QSPI_WriteEnable(QSPI_HandleTypeDef *hqspi);
 void qspi_chip_erase(void);
 
 /* USER CODE END Prototypes */

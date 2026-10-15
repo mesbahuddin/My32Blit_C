@@ -1,11 +1,13 @@
 #include "launcher_menu.h"
 #include "engine.h"
+#include "app_manager.h"
 #include "graphics/surface.h"
 #include "graphics/text.h"
 #include "graphics/primitive.h"
 #include "game_browser.h"
 #include "app_launcher.h"
 #include "flash_installer.h"
+#include "flash_storage.h"
 #include "usb_manager.h"
 #include "input.h"
 #include "logger/logger.h"
@@ -14,6 +16,7 @@
 #include "bsp.h"
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 
 #define TAG "LAUNCHER"
 
@@ -57,182 +60,24 @@ static void launcher_init(void) {
 #include "ff.h"
 #include <stdlib.h>
 
-static void check_and_flash_doom_wad(void) {
-    FIL file;
-    const char *paths[] = {
-        "/games/doom-data/doom1.wad",
-        "/doom-data/doom1.wad",
-        "/doom1.wad"
-    };
-    
-    FRESULT res = FR_NO_FILE;
-    for (int i = 0; i < 3; i++) {
-        res = f_open(&file, paths[i], FA_READ);
-        if (res == FR_OK) {
-            LOG_INFO("LAUNCHER", "Found Doom WAD at %s", paths[i]);
-            break;
-        }
+static bool selected_game_is(const char *name) {
+    const char *actual = game_list[selected_game].filename;
+    while (*actual && *name) {
+        if (tolower((unsigned char)*actual++) != tolower((unsigned char)*name++)) return false;
     }
-    
-    if (res != FR_OK) {
-        LOG_ERROR("LAUNCHER", "Doom WAD not found on SD card!");
-        return;
-    }
-    
-    uint32_t wad_size = f_size(&file);
-    uint8_t sd_hdr[12];
-    UINT read_bytes;
-    f_read(&file, sd_hdr, 12, &read_bytes);
-    
-    // Ensure QSPI is in memory-mapped mode before reading from flash pointer
-    bool qspi_was_mapped = is_qspi_memorymapped();
-    if (!qspi_was_mapped) {
-        qspi_enable_memorymapped_mode();
-    }
-    
-    // Read from QSPI flash at 8MB offset
-    uint8_t *flash_ptr = (uint8_t *)(0x90000000 + 0x800000);
-    bool match = true;
-    if (read_bytes == 12) {
-        for (int i = 0; i < 12; i++) {
-            if (flash_ptr[i] != sd_hdr[i]) {
-                match = false;
-                break;
-            }
-        }
-    } else {
-        match = false;
-    }
-    
-    if (!match) {
-        LOG_INFO("LAUNCHER", "Doom WAD not in QSPI or mismatched. Flashing to QSPI (8MB offset)...");
-        
-        qspi_disable_memorymapped_mode();
-        
-        LOG_INFO("LAUNCHER", "Erasing sectors...");
-        for (uint32_t offset = 0; offset < wad_size; offset += 64 * 1024) {
-            qspi_sector_erase(0x800000 + offset);
-        }
-        
-        LOG_INFO("LAUNCHER", "Copying WAD chunks to QSPI...");
-        uint8_t *copy_buf = malloc(4 * 1024);
-        if (copy_buf) {
-            uint32_t bytes_written = 0;
-            f_lseek(&file, 0); // rewind
-            while (bytes_written < wad_size) {
-                uint32_t to_read = wad_size - bytes_written;
-                if (to_read > 4 * 1024) to_read = 4 * 1024;
-                
-                f_read(&file, copy_buf, to_read, &read_bytes);
-                qspi_write_buffer(0x800000 + bytes_written, copy_buf, to_read);
-                bytes_written += to_read;
-            }
-            free(copy_buf);
-            LOG_INFO("LAUNCHER", "Flashing complete!");
-        } else {
-            LOG_ERROR("LAUNCHER", "Failed to allocate copy buffer!");
-        }
-        
-        qspi_enable_memorymapped_mode();
-    } else {
-        LOG_INFO("LAUNCHER", "Doom WAD already cached in QSPI flash.");
-    }
-    
-    f_close(&file);
+    return *actual == *name;
 }
 
-/* PoP asset blob: same WAD-caching pattern at a distinct offset.
- * Pop.blob packs frank-prince's unpacked prince/ tree (NO PRINCE.DAT).
- * Flashed to 16 MB so it coexists with DOOM's WAD at 8 MB. The PoP app
- * reads it as a zero-copy XIP region — it must NOT cache in-app, because
- * the app itself runs XIP from QSPI and disabling memory-mapped mode
- * mid-flash would fault the app's own code. */
-#define POP_BLOB_FLASH_OFFSET 0x1000000
-
-static void check_and_flash_pop_blob(void) {
+static bool prepare_assets(const char *const *paths, unsigned count, uint32_t offset) {
     FIL file;
-    const char *paths[] = {
-        "/pop/pop.blob",
-        "/games/pop-data/pop.blob",
-        "/pop.blob"
-    };
-
-    FRESULT res = FR_NO_FILE;
-    for (int i = 0; i < 3; i++) {
-        res = f_open(&file, paths[i], FA_READ);
-        if (res == FR_OK) {
-            LOG_INFO("LAUNCHER", "Found PoP asset blob at %s", paths[i]);
-            break;
-        }
+    for (unsigned i = 0; i < count; ++i) {
+        FRESULT result = f_open(&file, paths[i], FA_READ);
+        if (result == FR_NO_FILE || result == FR_NO_PATH) continue;
+        if (result != FR_OK) return false;
+        if (f_close(&file) != FR_OK) return false;
+        return flash_cache_file(paths[i], offset);
     }
-
-    if (res != FR_OK) {
-        LOG_ERROR("LAUNCHER", "pop.blob not found on SD card!");
-        return;
-    }
-
-    uint32_t blob_size = f_size(&file);
-    uint8_t sd_hdr[12];
-    UINT read_bytes;
-    f_read(&file, sd_hdr, 12, &read_bytes);
-
-    // Ensure QSPI is in memory-mapped mode before reading from flash pointer
-    bool qspi_was_mapped = is_qspi_memorymapped();
-    if (!qspi_was_mapped) {
-        qspi_enable_memorymapped_mode();
-    }
-
-    // Read from QSPI flash at 16MB offset
-    uint8_t *flash_ptr = (uint8_t *)(0x90000000 + POP_BLOB_FLASH_OFFSET);
-    bool match = true;
-    if (read_bytes == 12) {
-        for (int i = 0; i < 12; i++) {
-            if (flash_ptr[i] != sd_hdr[i]) {
-                match = false;
-                break;
-            }
-        }
-    } else {
-        match = false;
-    }
-
-    if (!match) {
-        LOG_INFO("LAUNCHER", "pop.blob not in QSPI or mismatched. Flashing to QSPI (16MB offset)...");
-
-        qspi_disable_memorymapped_mode();
-
-        LOG_INFO("LAUNCHER", "Erasing sectors...");
-        for (uint32_t offset = 0; offset < blob_size; offset += 64 * 1024) {
-            qspi_sector_erase(POP_BLOB_FLASH_OFFSET + offset);
-            bsp_watchdog_kick();
-        }
-
-        LOG_INFO("LAUNCHER", "Copying blob chunks to QSPI...");
-        uint8_t *copy_buf = malloc(4 * 1024);
-        if (copy_buf) {
-            uint32_t bytes_written = 0;
-            f_lseek(&file, 0); // rewind
-            while (bytes_written < blob_size) {
-                uint32_t to_read = blob_size - bytes_written;
-                if (to_read > 4 * 1024) to_read = 4 * 1024;
-
-                f_read(&file, copy_buf, to_read, &read_bytes);
-                qspi_write_buffer(POP_BLOB_FLASH_OFFSET + bytes_written, copy_buf, to_read);
-                bytes_written += to_read;
-                bsp_watchdog_kick();
-            }
-            free(copy_buf);
-            LOG_INFO("LAUNCHER", "Blob flashing complete!");
-        } else {
-            LOG_ERROR("LAUNCHER", "Failed to allocate copy buffer!");
-        }
-
-        qspi_enable_memorymapped_mode();
-    } else {
-        LOG_INFO("LAUNCHER", "pop.blob already cached in QSPI flash.");
-    }
-
-    f_close(&file);
+    return false;
 }
 
 static void launcher_update(uint32_t time) {
@@ -311,17 +156,29 @@ static void launcher_update(uint32_t time) {
                               blit_point_init(160, 110), true, BLIT_ALIGN_CENTER_H);
             bsp_display_flip();
 
-            if (strstr(path, "doom.blit") != NULL) {
-                check_and_flash_doom_wad();
+            /* Reject a bad package before touching either its code or assets. */
+            if (!flash_validate_from_sd(path, 0)) {
+                blit_app_manager_show_error_overlay("PACKAGE VERIFY FAILED", 3000);
+                return;
             }
-            
-            if (strstr(path, "pop.blit") != NULL) {
-                check_and_flash_pop_blob();
+            bool assets_ok = true;
+            if (selected_game_is("doom.blit")) {
+                const char *paths[] = {"/games/doom-data/doom1.wad", "/doom-data/doom1.wad", "/doom1.wad"};
+                assets_ok = prepare_assets(paths, 3, BLIT_DOOM_ASSET_OFFSET);
             }
-            
+            if (selected_game_is("pop.blit")) {
+                const char *paths[] = {"/pop/pop.blob", "/games/pop-data/pop.blob", "/pop.blob"};
+                assets_ok = prepare_assets(paths, 3, BLIT_POP_ASSET_OFFSET);
+            }
+            if (!assets_ok) {
+                blit_app_manager_show_error_overlay("ASSET CACHE FAILED", 3000);
+                return;
+            }
+
             if (flash_install_from_sd(path, 0)) {
-                qspi_enable_memorymapped_mode();
                 blit_app_launch_from_flash(0);
+            } else {
+                blit_app_manager_show_error_overlay("PACKAGE VERIFY/INSTALL FAILED", 3000);
             }
         }
     }

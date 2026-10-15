@@ -1,4 +1,5 @@
 #include "app_launcher.h"
+#include "flash_storage.h"
 #include "app.h"
 #include "app_manager.h"
 #include "blit_executable.h"
@@ -53,15 +54,17 @@ static void proxy_render(uint32_t time) {
 void blit_app_launch_from_flash(uint32_t flash_offset) {
     LOG_INFO(TAG, "Launching app from flash offset 0x%08lX", flash_offset);
 
+    if (flash_offset % QSPI_FLASH_SECTOR_SIZE || flash_offset > BLIT_APP_PARTITION_SIZE - sizeof(blit_game_header_t)) return;
     // 1. Ensure QSPI is in memory mapped mode
     if (!is_qspi_memorymapped()) {
         LOG_INFO(TAG, "Enabling QSPI memory mapped mode...");
-        qspi_enable_memorymapped_mode();
+        if (qspi_enable_memorymapped_mode() != HAL_OK) return;
     }
 
     // Safety: Invalidate caches so the CPU sees the fresh QSPI code BEFORE reading header
     SCB_InvalidateICache();
-    SCB_InvalidateDCache();
+    /* Invalidate only QSPI cache lines, preserving dirty RAM state. */
+    SCB_InvalidateDCache_by_Addr((void *)QSPI_FLASH_ADDRESS, QSPI_FLASH_TOTAL_SIZE);
 
     // 2. Validate header
     const blit_game_header_t *header = (const blit_game_header_t *)(QSPI_FLASH_ADDRESS + flash_offset);
@@ -78,6 +81,12 @@ void blit_app_launch_from_flash(uint32_t flash_offset) {
         blit_app_manager_show_error_overlay("INCOMPATIBLE API VERSION", 3000);
         return;
     }
+
+    uintptr_t base = QSPI_FLASH_ADDRESS + flash_offset;
+    if (header->end <= base + sizeof(*header) || header->end > QSPI_FLASH_ADDRESS + BLIT_APP_PARTITION_SIZE) return;
+    uintptr_t callbacks[] = {(uintptr_t)header->init, (uintptr_t)header->render, (uintptr_t)header->tick};
+    for (unsigned i = 0; i < 3; ++i)
+        if (!(callbacks[i] & 1u) || (callbacks[i] & ~1u) < base || (callbacks[i] & ~1u) >= header->end) return;
 
     _current_header = header;
     _current_offset = flash_offset;

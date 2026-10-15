@@ -1,3 +1,4 @@
+#include "flash_storage.h"
 #include "api.h"
 #include "engine.h"
 #include "input.h"
@@ -44,7 +45,7 @@ typedef struct {
     uint32_t *volume_ptr;
     void (*set_framebuffer)(uint8_t *data, uint32_t max_size, uint32_t max_w, uint32_t max_h);
     /* QSPI asset cache (P2): copies an SD file into QSPI flash at the given
-     * offset if not already cached (first-12-bytes checksum compare).
+     * offset using full content verification in launcher context.
      * Returns 0 on success/already-cached, nonzero on failure. */
     int (*cache_file)(const char *sd_path, uint32_t flash_offset);
     /* P3.3: request a display flip. The app-manager loop normally calls
@@ -249,62 +250,7 @@ static int api_pcm_fill(void) {
  * to standalone apps so they can cache their own assets (P2).
  */
 static int api_cache_file(const char *sd_path, uint32_t flash_offset) {
-    if (!sd_path || flash_offset >= QSPI_FLASH_TOTAL_SIZE) return -1;
-
-    FIL f;
-    if (f_open(&f, sd_path, FA_READ | FA_OPEN_EXISTING) != FR_OK) {
-        return -1;
-    }
-    uint32_t file_size = f_size(&f);
-
-    /* Snapshot the memory-mapped state; read path needs it ON. */
-    bool was_mapped = is_qspi_memorymapped();
-    if (!was_mapped) qspi_enable_memorymapped_mode();
-
-    /* Checksum compare first 12 bytes to skip re-flashing. */
-    uint8_t sd_hdr[12];
-    uint8_t flash_hdr[12];
-    UINT br = 0;
-    bool cached = false;
-    if (f_read(&f, sd_hdr, sizeof(sd_hdr), &br) == FR_OK && br == sizeof(sd_hdr)) {
-        const uint8_t *fp = (const uint8_t *)(QSPI_FLASH_ADDRESS + flash_offset);
-        cached = true;
-        for (int i = 0; i < 12; i++) {
-            if (fp[i] != sd_hdr[i]) { cached = false; break; }
-        }
-    }
-
-    if (!cached) {
-        qspi_disable_memorymapped_mode();
-        for (uint32_t off = 0; off < file_size; off += QSPI_FLASH_SECTOR_SIZE) {
-            qspi_sector_erase(flash_offset + off);
-        }
-        uint8_t *buf = malloc(4 * 1024);
-        if (!buf) {
-            qspi_enable_memorymapped_mode();
-            f_close(&f);
-            return -1;
-        }
-        uint32_t written = 0;
-        f_lseek(&f, 0);
-        while (written < file_size) {
-            uint32_t chunk = file_size - written;
-            if (chunk > 4 * 1024) chunk = 4 * 1024;
-            if (f_read(&f, buf, chunk, &br) != FR_OK || br != chunk) break;
-            qspi_write_buffer(flash_offset + written, buf, chunk);
-            written += br;
-        }
-        free(buf);
-        qspi_enable_memorymapped_mode();
-        if (written != file_size) {
-            f_close(&f);
-            return -1;
-        }
-    }
-
-    (void)flash_hdr;
-    f_close(&f);
-    return 0;
+    return flash_cache_file(sd_path, flash_offset) ? 0 : -1;
 }
 
 void blit_api_init(void) {

@@ -16,7 +16,7 @@
 QSPI_HandleTypeDef hqspi;
 
 /* QUADSPI init function */
-void MX_QUADSPI_Init(void)
+HAL_StatusTypeDef MX_QUADSPI_Init(void)
 {
 
   hqspi.Instance = QUADSPI;
@@ -33,9 +33,10 @@ void MX_QUADSPI_Init(void)
   hqspi.Init.DualFlash = QSPI_DUALFLASH_DISABLE;
   if (HAL_QSPI_Init(&hqspi) != HAL_OK)
   {
-    Error_Handler();
+    return HAL_ERROR;
   }
 
+  return HAL_OK;
 }
 
 /* USER CODE BEGIN 1 */
@@ -44,10 +45,10 @@ void MX_QUADSPI_Init(void)
   * @param  hqspi: QSPI handle
   * @retval None
   */
-void QSPI_WriteEnable(QSPI_HandleTypeDef *hqspi)
+HAL_StatusTypeDef QSPI_WriteEnable(QSPI_HandleTypeDef *hqspi)
 {
-    QSPI_CommandTypeDef     sCommand;
-    QSPI_AutoPollingTypeDef sConfig;
+    QSPI_CommandTypeDef     sCommand = {0};
+    QSPI_AutoPollingTypeDef sConfig = {0};
 
     /* Enable write operations ------------------------------------------ */
     sCommand.InstructionMode   = QSPI_INSTRUCTION_1_LINE;
@@ -63,7 +64,7 @@ void QSPI_WriteEnable(QSPI_HandleTypeDef *hqspi)
     volatile HAL_StatusTypeDef  status = HAL_QSPI_Command(hqspi, &sCommand, HAL_QPSI_TIMEOUT_DEFAULT_VALUE);
     if (status != HAL_OK)
     {
-        Error_Handler();
+        return status;
     }
 
     /* Configure automatic polling mode to wait for write enabling ---- */
@@ -79,8 +80,9 @@ void QSPI_WriteEnable(QSPI_HandleTypeDef *hqspi)
     status = HAL_QSPI_AutoPolling(hqspi, &sCommand, &sConfig, HAL_QPSI_TIMEOUT_DEFAULT_VALUE) ;
     if (status != HAL_OK)
     {
-        Error_Handler();
+        return status;
     }
+    return HAL_OK;
 }
 
 static HAL_StatusTypeDef QSPI_AutoPollingMemReady(QSPI_HandleTypeDef *hqspi, uint32_t Timeout)
@@ -179,20 +181,20 @@ static uint8_t qspi_reset(QSPI_HandleTypeDef *hqspi)
     /* Send the command */
     if (HAL_QSPI_Command(hqspi, &s_command, HAL_QPSI_TIMEOUT_DEFAULT_VALUE) != HAL_OK)
     {
-        Error_Handler();
+        return HAL_ERROR;
     }
 
     /* Send the reset memory command */
     s_command.Instruction = RESET_MEMORY_CMD;
     if (HAL_QSPI_Command(hqspi, &s_command, HAL_QPSI_TIMEOUT_DEFAULT_VALUE) != HAL_OK)
     {
-        Error_Handler();
+        return HAL_ERROR;
     }
 
     /* Configure automatic polling mode to wait the memory is ready */
     if (QSPI_AutoPollingMemReady(hqspi, HAL_QPSI_TIMEOUT_DEFAULT_VALUE) != QSPI_OK)
     {
-        Error_Handler();
+        return HAL_ERROR;
     }
 
     return HAL_OK;
@@ -224,10 +226,9 @@ void qspi_chip_erase(void)
 
 HAL_StatusTypeDef qspi_sector_erase(uint32_t BlockAddress)
 {
-    if (is_qspi_memorymapped()) {
-        qspi_disable_memorymapped_mode();
-    }
-    QSPI_WriteEnable(&hqspi);
+    if (BlockAddress % QSPI_FLASH_SECTOR_SIZE || BlockAddress > QSPI_FLASH_TOTAL_SIZE - QSPI_FLASH_SECTOR_SIZE) return HAL_ERROR;
+    if (is_qspi_memorymapped() && qspi_disable_memorymapped_mode() != HAL_OK) return HAL_ERROR;
+    if (QSPI_WriteEnable(&hqspi) != HAL_OK) return HAL_ERROR;
 
     QSPI_CommandTypeDef s_command = {0};
     HAL_StatusTypeDef status = QSPI_OK;
@@ -248,19 +249,16 @@ HAL_StatusTypeDef qspi_sector_erase(uint32_t BlockAddress)
     /* Send the command */
     if ((status = HAL_QSPI_Command(&hqspi, &s_command, HAL_QPSI_TIMEOUT_DEFAULT_VALUE)) != HAL_OK)
     {
-        Error_Handler();
+        return status;
     }
 
-    QSPI_AutoPollingMemReady(&hqspi, FLASH_SECTOR_ERASE_MAX_TIME);
-
-    return status;
+    return QSPI_AutoPollingMemReady(&hqspi, FLASH_SECTOR_ERASE_MAX_TIME);
 }
 
 HAL_StatusTypeDef qspi_write_buffer(size_t offset, const uint8_t* buffer, size_t length)
 {
-    if (is_qspi_memorymapped()) {
-        qspi_disable_memorymapped_mode();
-    }
+    if (!buffer || length > QSPI_FLASH_TOTAL_SIZE || offset > QSPI_FLASH_TOTAL_SIZE - length) return HAL_ERROR;
+    if (is_qspi_memorymapped() && qspi_disable_memorymapped_mode() != HAL_OK) return HAL_ERROR;
     QSPI_CommandTypeDef s_command = {0};
     HAL_StatusTypeDef status = QSPI_OK;
 
@@ -278,12 +276,13 @@ HAL_StatusTypeDef qspi_write_buffer(size_t offset, const uint8_t* buffer, size_t
 	// qspi can only be written a page (256 bytes) at a time so we need to break it into chunks
 	while(length > 0)
     {
-		uint32_t bytes_to_write = length < 256 ? length : 256;
+		uint32_t page_remaining = QSPI_PAGE_SIZE - (offset % QSPI_PAGE_SIZE);
+        uint32_t bytes_to_write = length < page_remaining ? length : page_remaining;
 
 		s_command.Address = offset;
 		s_command.NbData = bytes_to_write;
 
-        QSPI_WriteEnable(&hqspi);
+        if (QSPI_WriteEnable(&hqspi) != HAL_OK) return HAL_ERROR;
 
         if((status = HAL_QSPI_Command(&hqspi, &s_command, HAL_QPSI_TIMEOUT_DEFAULT_VALUE)) == HAL_OK)
         {
@@ -296,6 +295,7 @@ HAL_StatusTypeDef qspi_write_buffer(size_t offset, const uint8_t* buffer, size_t
             }
         }
 
+        if (status != HAL_OK) return status;
         offset += bytes_to_write;
 		buffer += bytes_to_write;
 		length -= bytes_to_write;
@@ -304,7 +304,8 @@ HAL_StatusTypeDef qspi_write_buffer(size_t offset, const uint8_t* buffer, size_t
     return status;
 }
 
-HAL_StatusTypeDef qspi_read_buffer(size_t address, const uint8_t* buffer, size_t length) {
+HAL_StatusTypeDef qspi_read_buffer(size_t address, uint8_t* buffer, size_t length) {
+    if (!buffer || !length || length > QSPI_FLASH_TOTAL_SIZE || address > QSPI_FLASH_TOTAL_SIZE - length || is_qspi_memorymapped()) return HAL_ERROR;
 
     QSPI_CommandTypeDef s_command = {0};
     HAL_StatusTypeDef status = QSPI_OK;
@@ -350,11 +351,11 @@ static HAL_StatusTypeDef qspi_enable_quad(QSPI_HandleTypeDef *hqspi)
 
     if (HAL_QSPI_Command(hqspi, &s_command, HAL_QPSI_TIMEOUT_DEFAULT_VALUE) != HAL_OK)
     {
-        Error_Handler();
+        return HAL_ERROR;
     }
 
     if (HAL_QSPI_Transmit(hqspi, status, HAL_QPSI_TIMEOUT_DEFAULT_VALUE) != HAL_OK) {
-        Error_Handler();
+        return HAL_ERROR;
     }
 
     return QSPI_OK;
@@ -381,12 +382,7 @@ HAL_StatusTypeDef qspi_enable_memorymapped_mode(void)
     s_mem_mapped_cfg.TimeOutActivation = QSPI_TIMEOUT_COUNTER_DISABLE;
     s_mem_mapped_cfg.TimeOutPeriod     = 0;
 
-    if (HAL_QSPI_MemoryMapped(&hqspi, &s_command, &s_mem_mapped_cfg) != HAL_OK)
-    {
-        Error_Handler();
-    }
-
-    return QSPI_OK;
+    return HAL_QSPI_MemoryMapped(&hqspi, &s_command, &s_mem_mapped_cfg);
 }
 
 int is_qspi_memorymapped(void)
@@ -394,16 +390,16 @@ int is_qspi_memorymapped(void)
     return hqspi.State == HAL_QSPI_STATE_BUSY_MEM_MAPPED;
 }
 
-void qspi_disable_memorymapped_mode(void)
+HAL_StatusTypeDef qspi_disable_memorymapped_mode(void)
 {
-    HAL_QSPI_Abort(&hqspi);
+    if (HAL_QSPI_Abort(&hqspi) != HAL_OK) return HAL_ERROR;
     
     /* Force a hardware reset of the QSPI peripheral via RCC */
     __HAL_RCC_QSPI_FORCE_RESET();
     HAL_Delay(1);
     __HAL_RCC_QSPI_RELEASE_RESET();
     
-    qspi_init();
+    return (HAL_StatusTypeDef)qspi_init();
 }
 
 static HAL_StatusTypeDef qspi_enable_4byte_addr(QSPI_HandleTypeDef *hqspi)
@@ -422,7 +418,7 @@ static HAL_StatusTypeDef qspi_enable_4byte_addr(QSPI_HandleTypeDef *hqspi)
 
     if (HAL_QSPI_Command(hqspi, &s_command, HAL_QPSI_TIMEOUT_DEFAULT_VALUE) != HAL_OK)
     {
-        Error_Handler();
+        return HAL_ERROR;
     }
 
     return QSPI_OK;
@@ -431,10 +427,8 @@ static HAL_StatusTypeDef qspi_enable_4byte_addr(QSPI_HandleTypeDef *hqspi)
 #pragma GCC push_options
 #pragma GCC optimize ("O0")
 int qspi_init(void) {
-  MX_QUADSPI_Init();
-  qspi_reset(&hqspi);
-  qspi_enable_quad(&hqspi);
-  qspi_enable_4byte_addr(&hqspi);
-  return(0);
+  if (MX_QUADSPI_Init() != HAL_OK || qspi_reset(&hqspi) != HAL_OK ||
+      qspi_enable_quad(&hqspi) != HAL_OK || qspi_enable_4byte_addr(&hqspi) != HAL_OK) return HAL_ERROR;
+  return HAL_OK;
 }
 #pragma GCC pop_options

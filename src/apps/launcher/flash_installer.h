@@ -15,6 +15,9 @@
  * @param  flash_offset: Physical offset in QSPI flash to write to
  * @return true if successful
  */
+/* Read-only preflight; validates image CRC and relocation/header bounds. */
+bool flash_validate_from_sd(const char *filename, uint32_t flash_offset);
+
 bool flash_install_from_sd(const char *filename, uint32_t flash_offset);
 
 #endif // FLASH_INSTALLER_H
