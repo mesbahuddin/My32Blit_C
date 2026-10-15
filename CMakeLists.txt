@@ -40,6 +40,11 @@ include(cmake/microcontrollers/stm32h7-gcc.cmake)
 # --- Target Execution ---
 
 add_executable(${CMAKE_PROJECT_NAME})
+option(BLIT_STORAGE_SELF_TEST "Test-only P3 destructive cache/recovery exercise; restores Doom WAD" OFF)
+if(BLIT_STORAGE_SELF_TEST)
+    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE BLIT_STORAGE_SELF_TEST)
+    target_sources(${CMAKE_PROJECT_NAME} PRIVATE src/test/hw/test_storage.c)
+endif()
 set(BLIT_TEST_APP_PATH "" CACHE STRING "Test-only SD package to install/launch automatically at boot")
 set(BLIT_TEST_APP_OFFSET "65536" CACHE STRING "Test-only QSPI install offset (64 KiB aligned)")
 if(BLIT_TEST_APP_PATH)

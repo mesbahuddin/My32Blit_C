@@ -95,6 +95,11 @@ main(void)
     /* Initialize App Manager */
     blit_app_manager_init();
 
+#ifdef BLIT_STORAGE_SELF_TEST
+    extern void blit_storage_hwtest_run(void);
+    blit_storage_hwtest_run();
+#endif
+
 #ifdef BLIT_TEST_APP_PATH
     /* Opt-in hardware relocation test. Standard builds never enter here.
      * This overwrites only the selected app-cache sectors, not game assets. */

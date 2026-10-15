@@ -226,6 +226,10 @@ void qspi_chip_erase(void)
 
 HAL_StatusTypeDef qspi_sector_erase(uint32_t BlockAddress)
 {
+#ifdef BLIT_STORAGE_SELF_TEST
+    extern volatile uint32_t blit_storage_test_erases;
+    ++blit_storage_test_erases;
+#endif
     if (BlockAddress % QSPI_FLASH_SECTOR_SIZE || BlockAddress > QSPI_FLASH_TOTAL_SIZE - QSPI_FLASH_SECTOR_SIZE) return HAL_ERROR;
     if (is_qspi_memorymapped() && qspi_disable_memorymapped_mode() != HAL_OK) return HAL_ERROR;
     if (QSPI_WriteEnable(&hqspi) != HAL_OK) return HAL_ERROR;

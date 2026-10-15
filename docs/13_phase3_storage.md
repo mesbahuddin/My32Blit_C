@@ -134,3 +134,40 @@ SWD again showed active gameplay, neutral released input and zero CFSR/HFSR.
 Evidence: `doom-repeat-cache-serial.log` and `doom-repeat-gameplay-state.log`.
 Doom first/repeat launch acceptance is complete; Prince and recovery device
 checks remain pending.
+
+Prince's first launch refreshed and verified its 5094773-byte blob at
+`0x01000000`, CRC32 `3AB7B279`, in about 15.8 seconds after source preflight.
+The repeat launch reported a full verified cache hit in about 2.9 seconds after
+package preflight. The user confirmed intro music and gameplay/movement on both
+launches. SWD showed the correct D2 zone base `0x3000C000`, released input zero
+and zero CFSR/HFSR. The observed repeat-session allocation peak was 510792 bytes
+of 527360; this is not a later-level budget guarantee. Evidence:
+`prince-first-cache-serial.log`, `prince-repeat-cache-serial.log`, and the matching
+`prince-*-gameplay-state.log` files.
+
+## Controlled recovery on real hardware
+
+The opt-in `BLIT_STORAGE_SELF_TEST=ON` build runs
+`src/test/hw/test_storage.c` before the launcher. It uses the spare app cache at
+6 MiB and a generated 256-byte SD fixture in Doom's asset region, then restores
+the real SD WAD cache. Prerequisites are the deployed valid diagnostic, corrupt
+package fixture, a real WAD and no existing `/settings/p3_20261015.tmp`. It never
+modifies the source WAD or Prince blob. Fault hooks and erase counters are absent
+from normal builds. Always restore standard firmware afterward: the test build
+otherwise repeats its destructive cache exercise on every boot.
+
+All nine real-device checks passed (`1FF`): corrupt preflight without erase;
+partial app copy at 6 MiB with erased magic; successful retry/commit; first
+fixture cache; verified hit without erase; a byte-128 change with identical first
+12 bytes causing refresh; interrupted copy with no validity record; successful
+retry; and restoration of the full real Doom WAD (CRC `162B696A`). SWD confirmed
+mask `1FF`, 71 erase calls, launcher active and zero CFSR/HFSR. The fixture was
+removed successfully. Evidence: `hardware-selftest-serial.log` and
+`hardware-selftest-state.log` under `.audit-20261015/device-p3/`.
+
+Standard firmware was restored with successful flash verification. A fresh
+standard build after adding the opt-in hooks passes all 52 strict tests and has
+the identical `6751EB57...FD4994A` binary hash quoted above. Report:
+`.audit-20261015/p3-selftest-final/20261015T050724137891Z/verification.json`.
+These are controlled copy aborts on actual hardware, not physical power cuts.
+Physical SD removal/reinsert acceptance is currently pending.

@@ -91,6 +91,9 @@ bool flash_cache_file(const char *path, uint32_t offset) {
     for (uint32_t position = 0; position < size;) {
         UINT length = size - position < BUFFER_SIZE ? size - position : BUFFER_SIZE;
         if (!read_exact(&file, buffer, length)) goto done;
+#ifdef BLIT_STORAGE_SELF_TEST
+        if (position >= blit_storage_fail_copy_after) goto done;
+#endif
         copied_crc = blit_crc32_update(copied_crc, buffer, length);
         if (qspi_write_buffer(offset + position, buffer, length) != HAL_OK) goto done;
         position += length;

@@ -11,4 +11,8 @@
 bool flash_storage_begin(void);
 void flash_storage_end(void);
 bool flash_cache_file(const char *path, uint32_t offset);
+#ifdef BLIT_STORAGE_SELF_TEST
+extern volatile uint32_t blit_storage_fail_copy_after;
+extern volatile uint32_t blit_storage_test_erases;
+#endif
 #endif

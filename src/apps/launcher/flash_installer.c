@@ -124,6 +124,9 @@ static bool install_or_validate(const char *filename, uint32_t flash_offset, boo
     uint32_t processed = 0, applied = 0, installed_crc = UINT32_MAX;
     source_crc = UINT32_MAX;
     while (processed < size) {
+#ifdef BLIT_STORAGE_SELF_TEST
+        if (processed >= blit_storage_fail_copy_after) goto done;
+#endif
         uint32_t length = size - processed;
         if (length > INSTALL_BUFFER_SIZE) length = INSTALL_BUFFER_SIZE;
         if (!exact_read(&file, buffer, length)) goto done;
