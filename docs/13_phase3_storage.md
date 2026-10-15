@@ -1,7 +1,7 @@
 # P3 installation and asset-cache integrity
 
-15 October 2026. Implementation and strict host/ARM checks pass; device
-acceptance is pending. This phase preserves the existing QSPI regions:
+15 October 2026. Implementation, strict host/ARM checks and device acceptance
+pass; final SD fixture cleanup is pending. This phase preserves the existing QSPI regions:
 
 | Region | Offset | Capacity |
 |---|---:|---:|
@@ -170,4 +170,11 @@ standard build after adding the opt-in hooks passes all 52 strict tests and has
 the identical `6751EB57...FD4994A` binary hash quoted above. Report:
 `.audit-20261015/p3-selftest-final/20261015T050724137891Z/verification.json`.
 These are controlled copy aborts on actual hardware, not physical power cuts.
-Physical SD removal/reinsert acceptance is currently pending.
+The user subsequently confirmed physical SD removal while the launcher was idle
+caused launch rejection, and reinsertion allowed recovery. The later SWD check
+found the device back in the launcher with zero CFSR/HFSR; QSPI was unmapped, so
+that check does not establish a running Doom instance. The serial capture ended
+before the physical action and a later capture was empty; physical rejection and
+recovery acceptance therefore relies on the user's confirmation. Evidence for
+the later state: `sd-recovery-current-state.log`. Physical power interruption
+during erase/program has not been tested.
