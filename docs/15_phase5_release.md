@@ -54,7 +54,7 @@ The first rebuilt Doom package returned to the launcher on both attempts. The pr
 
 Doom and Prince now use `void init(uint32_t)` and `int update(uint32_t)` with explicit zero continue returns. `engine/app_callbacks.h`, included by standalone `engine.h` and the bridge, makes conflicting legacy signatures a compile error. A new compiler regression accepts the valid definition and rejects void update/wrong init definitions. The actual bridge's zero/nonzero exit behavior remains covered by ARM tests. All 33 examples already used compatible callbacks and rebuilt successfully.
 
-The corrected packages have passed host validation; device redeployment/retest is pending. Failure screen/readings and USB capture are preserved in `.audit-20261015/device-p5/doom-failure-*` and `doom-retry-cdc.log`.
+The corrected packages passed host validation, were copied/readback-verified on SD, and the user tested both Doom and Prince successfully. The device was already back in the launcher for the subsequent SWD check; its fault registers were clear. No live P5 game-counter/allocator-peak observation is claimed. Failure screen/readings and USB capture are preserved in `.audit-20261015/device-p5/doom-failure-*` and `doom-retry-cdc.log`.
 
 ## P5 device acceptance
 
@@ -63,9 +63,9 @@ Before deployment, 21 SD files were copied and hash-verified under workspace `.a
 | Check | Result |
 |---|---|
 | Playground tabs/resolution, synth audio, particle LED/rumble and brightness | User completed; no issue reported; SWD neutral controls and clear fault registers |
-| Playground independent slot values, append log, exit cleanup and relaunch | Pending |
-| Rebuilt Doom movement/release/firing/sound, advancing state and faults | Initial package failed; callback fixed, redeployment/retest pending |
-| Rebuilt Prince intro music/gameplay/release, allocator peak and faults | Pending |
+| Playground independent slot values, append log, exit cleanup and relaunch | Slot 0 reload 1100 confirmed by SWD; both CRC-valid slots currently contain 1100; distinct slot-1 value/relaunch check pending. Appended log preserves original prefix |
+| Rebuilt Doom gameplay smoke | Initial callback mismatch fixed; corrected package runs without issues per user report |
+| Rebuilt Prince gameplay smoke | Corrected package runs without issues per user report; P5 allocator peak not sampled |
 | Final save CRCs, append contents, package/settings preservation | Pending |
 
 ## Limits and follow-up proposals
