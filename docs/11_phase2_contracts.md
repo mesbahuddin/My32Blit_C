@@ -113,8 +113,12 @@ were preserved. Evidence, captures, flash logs and package hashes are in workspa
 launcher installation of the 57392-byte playground image with 226 streamed
 relocations at offset zero, successful init/render, and switching to 320x240.
 SWD confirmed the active app header at `0x90000000` and clear fault registers.
-User confirmation of visual behavior/relaunch and rebuilt Doom/Prince gameplay
-checks remain pending.
+The user confirmed the playground sprite/control, tab navigation, resolution
+toggle, exit and second-launch checks. Follow-up SWD showed the app active at
+offset zero, about 58 FPS and zero CFSR/HFSR
+(`playground-relaunch-state.log`). Exit/relaunch uses the firmware's reset-based
+lifecycle. This smoke check does not resolve the captured vector-tab text overlap.
+Rebuilt Doom/Prince gameplay checks remain pending.
 
 The Tools `blit.py inspect`/`validate` commands inspect lengths, pointers,
 relocations, metadata, sprite streams, checksum and a requested install offset
