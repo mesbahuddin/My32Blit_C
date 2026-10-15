@@ -59,5 +59,10 @@ After shortening UI labels, the firmware was incrementally rebuilt and flashed
 with successful download verification. SHA-256:
 `067FC4B43489C959D565D191DF7B8964618F76C523C39CD3AC16E6F51BA6B292`.
 
-Device center capture, Doom control/release acceptance, and persistence across
-a reset remain pending. P2 consumer gameplay acceptance remains open.
+The device's Stick Center page reported Saved. Live SWD confirmed a V3 record
+with center X=40291, Y=34748 and CRC `0x7BBE34B0`, both published analog axes
+zero with all buttons released, and zero CFSR/HFSR. The captured page also shows
+X:0%, Y:0%. Evidence: `device-p2/stick-center-initial-state.log` and
+`stick-center-ui.png` under `.audit-20261015/`.
+Doom control/release acceptance and persistence across a reset remain pending.
+P2 consumer gameplay acceptance remains open.
