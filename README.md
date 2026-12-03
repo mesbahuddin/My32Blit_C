@@ -1,3 +1,5 @@
+> **RETIRED / ARCHIVED (3 December 2026):** This legacy superloop firmware & C SDK repository has been superseded by **`My32Blit_AtlasOs`** (Event-Driven Console Kernel ABI v2.1, zero-reset instant return, HIL-verified audio driver, 3D boot splash, crisp `1:1` status bar, smooth-alpha launcher icons, and OS app suite). This repository is frozen at tag `v-final-legacy-archive` for historical reference only.
+
 # My32Blit_C firmware and C SDK
 
 Firmware, resident launcher and C application SDK for the STM32H750 32Blit handheld. The SDK includes graphics, input, synth/PCM audio, files, per-app saves and negotiated hardware outputs. Standalone apps execute from QSPI through the resident API bridge.
